@@ -98,6 +98,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
   const [error, setError] = useState<string | null>(null);
   const [skippedRestore, setSkippedRestore] = useState(false);
   const [busy, setBusy] = useState(false);
+  const restoreInFlightRef = useRef(false);
   const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
   const onClearChangeRef = useRef(onClearChange);
   useLayoutEffect(() => { onClearChangeRef.current = onClearChange; });
@@ -386,37 +387,43 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
     setMode('clear');
   };
 
-  const submitRestore = (enteredPin = pin) => run(async () => {
+  const submitRestore = (enteredPin = pin) => {
     if (!isValidRecoveryPin(enteredPin) && !/^\d{4}$/.test(enteredPin)) {
       setError('Enter your 6-digit Security PIN.');
       return;
     }
-    const ok = await restoreKeyPairWithPin(userId, email, enteredPin).catch(() => false);
-    if (!ok) {
-      setError('That PIN did not open your saved data. Try again, or use Forgot PIN below.');
-      return;
-    }
-    // PIN ek baar verify ho gaya: asal key ko naye password se
-    // band kar do, taaki aage usi password se login par data
-    // aaye aur PIN har baar na maange (Varun, 24 Dec 2026).
-    // Pehle yahin login-unlock khatm hone ka intezaar hota tha
-    // (dusri bhaari key + network check), isliye sahi PIN ke
-    // baad bhi Home der se khulta tha (Varun, 25 Dec 2026).
-    // Ab sirf phone ke andar wala turant bind/pending-nishan
-    // yahin lagta hai, baaki bind peeche chalta hai aur Home
-    // PIN verify hote hi khul jata hai. Nishan laga ho to
-    // unlock khatm hote hi band copy khud ban jati hai, isliye
-    // PIN dobara maangne wala purana race wapas nahi aata.
-    // Nishan turant, Home turant: band copy banana aur
-    // database save peeche chalega. Pehle bind ke disk write
-    // khatm hone ke baad hi Home khulta tha, isliye sahi PIN
-    // ke baad bhi kai der lagti thi (Varun, 26 Dec 2026).
-    markPinVerified(userId);
+    if (restoreInFlightRef.current) return;
+    restoreInFlightRef.current = true;
+    setError(null);
+    // PIN daalte hi haatho-haath aage screen (Varun, 29 Dec
+    // 2026): PIN verify aur database key sync peeche chalega,
+    // user wait nahi karega. Private data tab tak encrypted
+    // hi rehta hai; PIN galat nikle to PIN page error ke saath
+    // wapas aa jata hai, data delete/overwrite kabhi nahi.
     saveClearCache();
     setMode('clear');
-    void bindRestoredKeyToPassword(userId).catch(() => false);
-    void bindRestoredKeyToPasswordWhenReady(userId).catch(() => false);
-  });
+    void (async () => {
+      try {
+        const ok = await restoreKeyPairWithPin(userId, email, enteredPin)
+          .catch(() => false);
+        if (!ok) {
+          void AsyncStorage.removeItem(clearCacheKey).catch(() => null);
+          setPin('');
+          setError('That PIN did not open your saved data. Try again, or use Forgot PIN below.');
+          setMode('restore');
+          return;
+        }
+        // PIN verify ho gaya: asal key ko naye password se band
+        // karna aur database sync peeche chalega.
+        markPinVerified(userId);
+        saveClearCache();
+        void bindRestoredKeyToPassword(userId).catch(() => false);
+        void bindRestoredKeyToPasswordWhenReady(userId).catch(() => false);
+      } finally {
+        restoreInFlightRef.current = false;
+      }
+    })();
+  };
 
   // Restore skip kar sakte hain (Varun, 26 Dec 2026), lekin
   // purana private data delete kabhi nahi hoga: server rows,

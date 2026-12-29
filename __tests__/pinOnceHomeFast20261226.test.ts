@@ -14,8 +14,8 @@ describe('PIN ek baar, Home turant (26 Dec 2026)', () => {
       gate.indexOf('const submitRestore'),
       gate.indexOf('const submitSkipRestore'),
     );
-    expect(restore.indexOf('markPinVerified(userId)'))
-      .toBeLessThan(restore.indexOf("setMode('clear')"));
+    expect(restore.indexOf("setMode('clear')"))
+      .toBeLessThan(restore.indexOf('restoreKeyPairWithPin(userId, email, enteredPin)'));
     expect(restore.indexOf("setMode('clear')"))
       .toBeLessThan(restore.indexOf('void bindRestoredKeyToPassword(userId)'));
     expect(restore).not.toContain('await bindRestoredKeyToPassword(userId)');
