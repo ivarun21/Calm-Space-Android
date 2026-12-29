@@ -3,7 +3,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/Colors';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { LinearGradient } from 'expo-linear-gradient';
 import { formatDateTime } from '@/lib/utils';
@@ -511,7 +511,7 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
             accessibilityRole="button" accessibilityLabel="Load older locations"
             accessibilityState={{ disabled: loadingMoreLocations, busy: loadingMoreLocations }}>
             {loadingMoreLocations
-              ? <ActivityIndicator color="#FFFFFF" />
+              ? <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Loading...</Text>
               : <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Load older locations</Text>}
           </TouchableOpacity>
         ) : null}
