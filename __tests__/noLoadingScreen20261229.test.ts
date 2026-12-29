@@ -24,7 +24,7 @@ describe('no loading screen anywhere', () => {
   });
   it('version sirf native build se padhta hai', () => {
     const src = fs.readFileSync(path.join(root, 'lib/appUpdate.ts'), 'utf8');
-    expect(src).toContain('Constants.nativeBuildVersion');
+    expect(src).toContain('Application.nativeBuildVersion');
     expect(src).not.toContain('expoConfig');
     expect(src).not.toContain('FIREBASE_VERSION');
   });

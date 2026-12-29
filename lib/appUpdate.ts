@@ -12,6 +12,7 @@
 // block nahi hoga.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { Linking, Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
@@ -81,14 +82,40 @@ export function decideAppUpdate(
   return { kind: 'none' };
 }
 
+export interface NativeVersionSources {
+  applicationCode?: unknown;
+  applicationName?: unknown;
+  constantsCode?: unknown;
+  constantsName?: unknown;
+}
+
+/**
+ * Asal installed build ka number. OTA bundle mein Constants ke
+ * native fields khaali aa sakte hain (wahi Settings mein 0 ki
+ * wajah thi), isliye pehle expo-application — woh phone par lage
+ * asal package se padhta hai, OTA/code bump se kabhi nahi badhta.
+ */
+export function resolveNativeAppVersion(
+  sources: NativeVersionSources,
+): { code: number; name: string } {
+  const code = positiveInt(sources.applicationCode)
+    ?? positiveInt(sources.constantsCode) ?? 0;
+  const rawName = [sources.applicationName, sources.constantsName]
+    .find((v) => typeof v === 'string' && v.trim());
+  return { code, name: typeof rawName === 'string' ? rawName.trim() : '' };
+}
+
 /** Is build ka versionCode (Android) aur version naam — sirf native. */
 export function currentAppVersion(): { code: number; name: string } {
-  const code = positiveInt(Constants.nativeBuildVersion) ?? 0;
-  const nativeName = Constants.nativeApplicationVersion;
-  const name = typeof nativeName === 'string' && nativeName.trim()
-    ? nativeName.trim() : '';
-  return { code, name };
+  return resolveNativeAppVersion({
+    applicationCode: Application.nativeBuildVersion,
+    applicationName: Application.nativeApplicationVersion,
+    constantsCode: Constants.nativeBuildVersion,
+    constantsName: Constants.nativeApplicationVersion,
+  });
 }
+
+const NATIVE_VERSION_CACHE_KEY = 'calm-space:native-version';
 
 export function effectiveAppVersion(
   native: { code: number; name: string },
@@ -98,7 +125,31 @@ export function effectiveAppVersion(
 }
 
 export async function readEffectiveAppVersion(): Promise<{ code: number; name: string }> {
-  return currentAppVersion();
+  const current = currentAppVersion();
+  try {
+    if (current.code > 0) {
+      await AsyncStorage.setItem(NATIVE_VERSION_CACHE_KEY, JSON.stringify(current));
+      return current;
+    }
+    // Native number kisi wajah se na mile to aakhri asal number
+    // dikhao, 0 kabhi nahi. Cache sirf asal native se banta hai,
+    // isliye OTA se version aage nahi badh sakta.
+    const raw = await AsyncStorage.getItem(NATIVE_VERSION_CACHE_KEY);
+    if (raw) {
+      const cached = JSON.parse(raw) as { code?: unknown; name?: unknown };
+      const code = positiveInt(cached.code);
+      if (code !== null) {
+        return {
+          code,
+          name: current.name
+            || (typeof cached.name === 'string' ? cached.name.trim() : ''),
+        };
+      }
+    }
+  } catch {
+    // Cache na mile to jo native mila wahi chalega.
+  }
+  return current;
 }
 
 const FETCH_TIMEOUT_MS = 4000;

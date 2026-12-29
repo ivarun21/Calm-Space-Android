@@ -15,9 +15,9 @@ export function AppVersionFooter() {
       adjustsFontSizeToFit
       minimumFontScale={0.55}
       maxFontSizeMultiplier={1.15}
-      accessibilityLabel={`App version ${version.name}, build ${version.code}`}
+      accessibilityLabel={version.code > 0 ? `App version ${version.name}, build ${version.code}` : 'App version'}
     >
-      {`Version ${version.name} (${version.code})`}
+      {version.code > 0 ? `Version ${version.name} (${version.code})` : version.name ? `Version ${version.name}` : 'Version'}
     </Text>
   );
 }

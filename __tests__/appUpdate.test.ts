@@ -7,6 +7,7 @@ import {
   decideAppUpdate,
   isUpdateSnoozed,
   parseAppVersionConfig,
+  resolveNativeAppVersion,
   readCachedAppVersionConfig,
   validateAppVersionInput,
 } from '@/lib/appUpdate';
@@ -19,6 +20,13 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   }),
 }));
 jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
+jest.mock('expo-application', () => ({
+  nativeBuildVersion: '24', nativeApplicationVersion: '2.0.4',
+}));
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: { nativeBuildVersion: null, nativeApplicationVersion: null },
+}));
 
 const config = {
   latestVersionCode: 23,
@@ -120,6 +128,23 @@ describe('app update check', () => {
     const latest24 = { latestVersionCode: 24, minSupportedVersionCode: 24, updateMessage: null };
     expect(decideAppUpdate(23, latest24).kind).toBe('optional');
     expect(decideAppUpdate(24, latest24)).toEqual({ kind: 'none' });
+  });
+
+  it('Settings version 0 nahi: OTA mein Constants khaali ho to asal native', () => {
+    // Wajah: OTA bundle mein Constants.nativeBuildVersion null aaya,
+    // purana code use 0 bana kar dikha raha tha.
+    expect(resolveNativeAppVersion({
+      applicationCode: '24', applicationName: '2.0.4',
+      constantsCode: null, constantsName: null,
+    })).toEqual({ code: 24, name: '2.0.4' });
+    expect(resolveNativeAppVersion({
+      applicationCode: null, applicationName: null,
+      constantsCode: '23', constantsName: '2.0.3',
+    })).toEqual({ code: 23, name: '2.0.3' });
+    const footer = fs.readFileSync(
+      path.join(__dirname, '..', 'components/settings/AppVersionFooter.tsx'), 'utf8',
+    );
+    expect(footer).toContain('version.code > 0');
   });
 
   it('Later dabane par wahi update ek din chup, naya version phir dikhega', () => {
