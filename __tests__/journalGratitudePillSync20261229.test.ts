@@ -6,11 +6,13 @@ const read = (p: string) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8
 describe('journal gratitude pill + panel sync', () => {
   const screen = read('src/features/student/screens/JournalScreen.tsx');
 
-  it('plus button is a Gratitude pill with heart logo and name', () => {
+  it('gratitude button is a circle with heart above the name and no plus', () => {
     expect(screen).toContain('accessibilityLabel="Add gratitude"');
-    expect(screen).toContain('<Ionicons name="heart" size={20} color="#E8A33D" />');
+    expect(screen).toContain('width: 76, height: 76, borderRadius: 38');
+    expect(screen).toContain('<Ionicons name="heart" size={24} color="#FFFFFF" />');
     expect(screen).toContain('>Gratitude</Text>');
-    expect(screen).toContain("flexDirection: 'row'");
+    expect(screen.indexOf('<Ionicons name="heart" size={24}')).toBeLessThan(screen.indexOf('>Gratitude</Text>'));
+    expect(screen).not.toContain('<Ionicons name="add" size={20} color="#FFFFFF" />');
   });
 
   it('student and expert panels share the same journal screen', () => {

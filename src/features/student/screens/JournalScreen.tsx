@@ -991,13 +991,10 @@ export default function Journal() {
           chhupa rahe, warna likhne wali jagah dhak leta hai. */}
       {keyboardInset <= 0 && (
       <TouchableOpacity onPress={() => openGratitudeModal()}
-        style={{ position: 'absolute', right: 20, bottom: 104, height: 56, borderRadius: 28, backgroundColor: '#E8A33D', flexDirection: 'row', alignItems: 'center', gap: 9, paddingLeft: 10, paddingRight: 18, elevation: 4, shadowColor: '#8B7AC8', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }}
+        style={{ position: 'absolute', right: 20, bottom: 104, width: 76, height: 76, borderRadius: 38, backgroundColor: '#E8A33D', alignItems: 'center', justifyContent: 'center', gap: 1, elevation: 4, shadowColor: '#8B7AC8', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }}
         accessibilityRole="button" accessibilityLabel="Add gratitude">
-        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="heart" size={20} color="#E8A33D" />
-        </View>
-        <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '800', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Gratitude</Text>
-        <Ionicons name="add" size={20} color="#FFFFFF" />
+        <Ionicons name="heart" size={24} color="#FFFFFF" />
+        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Gratitude</Text>
       </TouchableOpacity>
       )}
 
