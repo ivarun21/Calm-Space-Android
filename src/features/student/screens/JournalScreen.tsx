@@ -821,7 +821,7 @@ export default function Journal() {
       )}
 
       {/* Background Customization Modal */}
-      <Modal statusBarTranslucent navigationBarTranslucent visible={backgroundModal} transparent animationType="slide" onRequestClose={() => setBackgroundModal(false)}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={backgroundModal} transparent animationType="fade" onRequestClose={() => setBackgroundModal(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
           <View style={{
             backgroundColor: colors.primary,

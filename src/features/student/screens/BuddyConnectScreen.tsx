@@ -940,7 +940,7 @@ export default function BuddyConnect() {
 
       {/* Comments Modal */}
       <Modal statusBarTranslucent navigationBarTranslucent
-        animationType="slide"
+        animationType="fade"
         transparent={true}
         visible={commentsModalVisible && Boolean(viewerId) && commentsOwnerId === viewerId}
         onRequestClose={closeComments}

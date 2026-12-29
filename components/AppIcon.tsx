@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { Animated, View } from 'react-native';
+import { View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
 
@@ -29,19 +28,8 @@ const GLYPHS = {
 export type AppIconName = keyof typeof GLYPHS;
 
 export function AppIcon({ name, size = 46 }: { name: AppIconName; size?: number }) {
-  const [float] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(float, { toValue: -2, duration: 700, useNativeDriver: true }),
-        Animated.timing(float, { toValue: 0, duration: 700, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [float]);
   return (
-    <Animated.View
+    <View
       style={{
         width: size,
         height: size,
@@ -51,7 +39,6 @@ export function AppIcon({ name, size = 46 }: { name: AppIconName; size?: number 
         borderColor: '#D9CFF5',
         alignItems: 'center',
         justifyContent: 'center',
-        transform: [{ translateY: float }],
       }}
       accessible={false}
     >
@@ -76,6 +63,6 @@ export function AppIcon({ name, size = 46 }: { name: AppIconName; size?: number 
       ) : (
         <Ionicons name={GLYPHS[name]} size={size * 0.52} color="#5B4BC4" />
       )}
-    </Animated.View>
+    </View>
   );
 }

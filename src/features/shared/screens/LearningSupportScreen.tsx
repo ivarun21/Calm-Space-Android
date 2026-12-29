@@ -419,7 +419,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
       <Modal statusBarTranslucent navigationBarTranslucent
         visible={showPreviewModal}
         transparent={true}
-        animationType="slide"
+        animationType="fade"
         onRequestClose={() => setShowPreviewModal(false)}
       >
         <View style={styles.modalOverlay}>
@@ -502,7 +502,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
         </View>
       </Modal>
 
-      <Modal statusBarTranslucent navigationBarTranslucent visible={uploadOpen} transparent animationType="slide" onRequestClose={() => { if (!uploading) setUploadOpen(false); }}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={uploadOpen} transparent animationType="fade" onRequestClose={() => { if (!uploading) setUploadOpen(false); }}>
         <View style={[styles.modalOverlay, { paddingBottom: keyboardInset }]}>
           <View style={[styles.modalContent, { width: modalWidth }]}>
             <View style={styles.modalHeader}>

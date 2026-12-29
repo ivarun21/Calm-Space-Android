@@ -674,7 +674,7 @@ export default function PeerSchedule() {
   const renderCustomSlotModal = () => (
     <Modal statusBarTranslucent navigationBarTranslucent
       visible={customSlotModalVisible}
-      animationType="slide"
+      animationType="fade"
       transparent={true}
       onRequestClose={() => setCustomSlotModalVisible(false)}
     >

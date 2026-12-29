@@ -96,7 +96,7 @@ export function GlassTabBar({
     (to: number) => {
       Animated.timing(bubbleScale, {
         toValue: reducedMotion ? 1 : to,
-        duration: 140,
+        duration: 110,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }).start();
@@ -115,7 +115,7 @@ export function GlassTabBar({
       animationRef.current?.stop();
       const animation = Animated.timing(bubbleX, {
         toValue: index * itemWidth,
-        duration: 190,
+        duration: 160,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       });
@@ -221,7 +221,7 @@ export function GlassTabBar({
     >
       <View style={styles.shadow}>
         <BlurView
-          intensity={95}
+          intensity={55}
           tint="light"
           blurMethod="dimezisBlurViewSdk31Plus"
           blurTarget={blurTarget}

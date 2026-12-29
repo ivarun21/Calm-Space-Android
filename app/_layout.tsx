@@ -42,6 +42,7 @@ import { useScreenActivityLogging } from '@/lib/screenActivity';
 import { startOtaUpdates } from '@/lib/ota';
 import { signOutCurrentSession } from '@/lib/sessionLogout';
 import { topSafePadding } from '@/lib/topSafePadding';
+import { MOTION } from '@/lib/motion';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
 // text must stay deep plum even when the phone is in dark mode.
@@ -422,7 +423,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
   return (
     <View style={{ flex: 1 }}>
       <AppBackground />
-      <Stack screenOptions={{ headerShown: false, animation: 'none', gestureEnabled: true, contentStyle: { backgroundColor: '#F0E7FA' } }}>
+      <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'fade', animationDuration: MOTION.screenMs, gestureEnabled: true, contentStyle: { backgroundColor: '#F0E7FA' } }}>
         {/* Tab screens badalte hi turant aur saaf aati hain,
             koi cross-fade nahi, warna purani screen nayi ke
             upar ghuli hui dikhti hai (Varun, 22 Dec 2026). */}

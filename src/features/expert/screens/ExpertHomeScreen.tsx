@@ -577,7 +577,7 @@ export default function ExpertHome() {
           },
         ] : []}
       />
-      <Modal statusBarTranslucent navigationBarTranslucent visible={announcementsOpen} animationType="slide" transparent onRequestClose={() => setAnnouncementsOpen(false)}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={announcementsOpen} animationType="fade" transparent onRequestClose={() => setAnnouncementsOpen(false)}>
         <Pressable
           style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.35)', justifyContent: 'flex-end', paddingBottom: keyboardInset }}
           onPress={() => setAnnouncementsOpen(false)}

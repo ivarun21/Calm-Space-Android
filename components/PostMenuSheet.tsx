@@ -28,7 +28,7 @@ export function PostMenuSheet({
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable
         style={styles.overlay}
         onPress={onClose}

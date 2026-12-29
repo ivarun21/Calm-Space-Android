@@ -1057,7 +1057,7 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
       {/* Client Details Modal */}
       <Modal statusBarTranslucent navigationBarTranslucent
         visible={showDetailsModal}
-        animationType="slide"
+        animationType="fade"
         transparent={true}
         onRequestClose={() => setShowDetailsModal(false)}
       >

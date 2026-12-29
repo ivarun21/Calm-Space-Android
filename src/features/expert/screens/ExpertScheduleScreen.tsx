@@ -724,7 +724,7 @@ export default function ExpertSchedulePage() {
   const renderCustomSlotModal = () => (
     <Modal statusBarTranslucent navigationBarTranslucent
       visible={customSlotModalVisible}
-      animationType="slide"
+      animationType="fade"
       transparent={true}
       onRequestClose={() => setCustomSlotModalVisible(false)}
     >

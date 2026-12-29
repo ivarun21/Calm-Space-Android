@@ -148,7 +148,7 @@ export default function ToolkitMovement() {
       </ScrollView>
 
       {/* Shake It Out Modal */}
-      <Modal statusBarTranslucent navigationBarTranslucent visible={showShakeOut} animationType="slide" transparent={true} onRequestClose={() => { setShowShakeOut(false); setIsShaking(false); resetStates(); }}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={showShakeOut} animationType="fade" transparent={true} onRequestClose={() => { setShowShakeOut(false); setIsShaking(false); resetStates(); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }}>
           <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 30, width: '90%', maxWidth: 560, maxHeight: '92%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Shake It Out!</Text>
@@ -196,7 +196,7 @@ export default function ToolkitMovement() {
       </Modal>
 
       {/* Dance and Movement Art Modal */}
-      <Modal statusBarTranslucent navigationBarTranslucent visible={showDanceArt} animationType="slide" transparent={true} onRequestClose={() => setShowDanceArt(false)}>
+      <Modal statusBarTranslucent navigationBarTranslucent visible={showDanceArt} animationType="fade" transparent={true} onRequestClose={() => setShowDanceArt(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(23,18,51,0.45)', justifyContent: 'center', alignItems: 'center', paddingVertical: 20 }}>
           <View style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 30, width: '90%', maxWidth: 560, maxHeight: '92%' }}>
             <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Dance and Movement Art</Text>
