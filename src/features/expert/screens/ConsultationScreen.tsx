@@ -28,7 +28,6 @@ import {
     parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
 import { resolveChatBodyState } from '@/lib/chatLoadState';
-import { ChatLoading } from '@/components/chat/ChatLoadingSkeleton';
 import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
@@ -671,7 +670,6 @@ export default function ConsultationPage() {
             <View style={styles.messagesArea}>
                 {visibleConversations.length === 0 ? (
                     inboxBodyState === 'loading' ? (
-                        <ChatLoading variant="inbox" />
                     ) : (
                         <View style={styles.emptyContainer}>
                             {loadError && !isSearchMode ? (
