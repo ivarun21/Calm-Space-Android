@@ -74,14 +74,15 @@ describe('mood asked once per slot', () => {
     expect(hook).toContain("recordMoodSlotHandled(userId, entryDate, finalScheduleKey, 'done')");
   });
 
-  it('delete and skip mark the slot handled so it is never re-asked', () => {
+  it('delete handled mark; bahar-click pending, agli login phir', () => {
     const hook = read('src/features/mood/hooks/useMoodTracking.ts');
     expect(hook).toContain("recordMoodSlotHandled(userId, entryDate, scheduleKey, 'deleted')");
-    expect(hook).toContain("recordMoodSlotHandled(userId, getTodayKey(), scheduleKey, 'skipped')");
+    expect(hook).not.toContain("recordMoodSlotHandled(userId, getTodayKey(), scheduleKey, 'skipped')");
+    expect(hook).toContain('dismissedThisLogin');
     expect(hook).toContain('handledMoodScheduleKeys(userId, today)');
     const modal = read('components/student/MoodCheckInModal.tsx');
-    expect(modal).toContain('onSkip');
-    expect(modal).toContain('skipAndClose');
+    expect(modal).not.toContain('Skip for now');
+    expect(modal).toContain('onPress={resetAndClose}');
     for (const screen of [
       'src/features/student/screens/StudentHomeScreen.tsx',
       'src/features/expert/screens/ExpertHomeScreen.tsx',

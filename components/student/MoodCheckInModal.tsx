@@ -7,11 +7,9 @@ import { Alert } from '@/lib/appAlert';
 interface MoodCheckInModalProps {
   visible: boolean;
   onClose: () => void;
-  // Sirf "Skip for now" button hi slot ko skipped mark karta
-  // hai. Backdrop/back se band karna sirf band karna hai —
-  // slot handled nahi hota, isliye wohi slot dobara poochha
-  // jayega (Varun, Batch 4, 26 Dec 2026).
-  onSkip?: () => void;
+  // Skip button nahi hai (Varun, 29 Dec 2026). Box ke bahar
+  // click/back se band hota hai; slot pending rehta hai aur
+  // agli login par dobara poochha jayega.
   onSelectMood: (mood: string, note?: string) => void | Promise<string | boolean | void>;
   // Kept in the props contract for existing callers; the one-tap flow
   // below no longer needs a note-update / undo / support second step.
@@ -28,7 +26,6 @@ interface MoodCheckInModalProps {
 export const MoodCheckInModal = ({
   visible,
   onClose,
-  onSkip,
   onSelectMood,
   studentName,
   currentPromptInfo,
@@ -42,11 +39,6 @@ export const MoodCheckInModal = ({
   const resetAndClose = () => {
     setSelected(null);
     onClose();
-  };
-
-  const skipAndClose = () => {
-    onSkip?.();
-    resetAndClose();
   };
 
   // One tap is the whole flow: tapping a mood saves it and the popup
@@ -74,9 +66,9 @@ export const MoodCheckInModal = ({
   return (
     <Modal statusBarTranslucent navigationBarTranslucent visible={visible} animationType="none" transparent onRequestClose={resetAndClose}>
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(23, 18, 51, 0.45)', }}>
-        {/* Backdrop / back only close the popup, even while saving:
-            they never mark the slot skipped. Skipping is the explicit
-            "Skip for now" button below. */}
+        {/* Box ke bahar click / back: popup band, slot pending.
+            Isi login me dobara nahi, agli login par phir poochha
+            jayega agar pending raha. */}
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={resetAndClose}
@@ -165,14 +157,6 @@ export const MoodCheckInModal = ({
               Tap a mood — it saves and closes by itself.
             </Text>
             
-            <Pressable
-              onPress={skipAndClose}
-              accessibilityRole="button"
-              accessibilityLabel="Skip for now"
-              style={{ minHeight: 48, minWidth: 160, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, borderRadius: 999, borderWidth: 1, borderColor: '#D9CFF5', backgroundColor: '#EFE9FB', marginTop: 6 }}
-            >
-              <Text style={{ color: '#5B4BC4', fontSize: 16, lineHeight: 21, fontWeight: '700' }} numberOfLines={2}>Skip for now</Text>
-            </Pressable>
             </ScrollView>
         </KeyboardAvoidingView>
       </View>

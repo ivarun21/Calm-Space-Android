@@ -132,26 +132,22 @@ describe('batch4 galat saved profile details par gate dobara', () => {
   });
 });
 
-describe('batch4 mood backdrop sirf band, Skip hi skipped', () => {
-  it('modal: backdrop/back onClose, Skip button hi onSkip', () => {
+describe('mood: Skip nahi, bahar click band, agli login phir', () => {
+  it('modal: Skip button nahi, backdrop/back onClose', () => {
     const modal = read('components/student/MoodCheckInModal.tsx');
     expect(modal).toContain('onRequestClose={resetAndClose}');
     expect(modal).toContain('onPress={resetAndClose}');
-    expect(modal).toContain('onPress={skipAndClose}');
-    expect(modal).toContain('Skip for now');
-    // Comment code se milta hai, ulta nahi bolta.
-    expect(modal).not.toContain('Closing without choosing skips');
-    expect(modal).toContain('dobara poochha');
-    // Change button wapas nahi aaya.
+    expect(modal).not.toContain('Skip for now');
+    expect(modal).not.toContain('skipAndClose');
+    expect(modal).toContain('agli login par dobara poochha');
     expect(modal).not.toContain('>Change<');
   });
 
-  it('hook: skipped mark sirf dismiss (Skip button) par', () => {
+  it('hook: band karna skipped mark nahi, sirf isi login chup', () => {
     const hook = read('src/features/mood/hooks/useMoodTracking.ts');
-    expect(hook).toContain(
-      "recordMoodSlotHandled(userId, getTodayKey(), scheduleKey, 'skipped')");
+    expect(hook).toContain('dismissedThisLogin');
     expect(hook).not.toContain(
-      'Closing the popup without choosing is a skip');
-    expect(hook).toContain('dobara poochha jayega');
+      "recordMoodSlotHandled(userId, getTodayKey(), scheduleKey, 'skipped')");
+    expect(hook).toContain('agli');
   });
 });

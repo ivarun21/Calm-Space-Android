@@ -12,7 +12,7 @@ describe('student panel fix 2026-12-21', () => {
     expect(read('src/features/mood/hooks/useMoodTracking.ts'))
       .toContain('withNetworkTimeout');
     expect(read('components/student/MoodCheckInModal.tsx'))
-      .toContain('Skip for now');
+      .not.toContain('Skip for now');
   });
 
   it('announcement mein admin Support Team dikhta hai', () => {

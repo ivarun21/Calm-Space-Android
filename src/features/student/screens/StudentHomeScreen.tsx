@@ -420,8 +420,7 @@ export default function StudentHome() {
       {/* Shared glass pill tab bar with the sliding bubble, the
           same fixed bar as every other panel. */}
 
-      <MoodCheckInModal visible={moodModalVisible} onClose={() => setMoodModalVisible(false)}
-        onSkip={() => { void dismissMoodPrompt(); }} onSelectMood={handleSelectMood}
+      <MoodCheckInModal visible={moodModalVisible} onClose={() => { setMoodModalVisible(false); void dismissMoodPrompt(); }} onSelectMood={handleSelectMood}
         studentName={profile?.name || 'Student'} currentPromptInfo={currentPromptInfo}
         todayMoodProgress={todayMoodProgress} missedPromptsQueue={missedPromptsQueue}
         onUndoMood={deleteMoodEntry} onUpdateMoodNote={updateMoodEntry}

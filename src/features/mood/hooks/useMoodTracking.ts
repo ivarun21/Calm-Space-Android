@@ -106,6 +106,14 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
   // Prompt check ka generation: der se aaya purana jawab naye
   // slot/user ke prompt ko overwrite nahi karega.
   const promptCheckSeq = React.useRef(0);
+  // Box ke bahar click se band kiya slot sirf isi login ke liye
+  // chup rehta hai (memory me, save nahi). Slot pending rehta
+  // hai, isliye agli login par dobara poochha jayega (Varun,
+  // 29 Dec 2026). Naya user aaye to purani chuppi saaf.
+  const dismissedThisLogin = React.useRef<{ userId?: string; keys: Set<string> }>({ keys: new Set() });
+  if (dismissedThisLogin.current.userId !== userId) {
+    dismissedThisLogin.current = { userId, keys: new Set() };
+  }
   const [currentPromptInfo, setCurrentPromptInfo] = useState<{ timeLabel: string, scheduleKey: string } | null>(null);
   const [missedPromptsQueue, setMissedPromptsQueue] = useState<{ label: string, scheduleKey: string }[]>([]);
 
@@ -261,7 +269,7 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
         setMissedPromptsQueue([]);
         return false;
       }
-      if (!slot) {
+      if (!slot || dismissedThisLogin.current.keys.has(`${today}:${slot.scheduleKey}`)) {
         setCurrentPromptInfo(null);
         setMissedPromptsQueue([]);
         return false;
@@ -593,16 +601,15 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
     return true;
   };
 
-  // Sirf "Skip for now" button yahan aata hai: slot skipped
-  // mark hota hai aur dobara nahi poochha jata. Backdrop/back
-  // se band karna yahan nahi aata — woh sirf popup band karta
-  // hai, slot handled nahi hota aur dobara poochha jayega.
+  // Skip button nahi hai. Box ke bahar click/back se band karna
+  // yahan aata hai: slot skipped mark NAHI hota, pending rehta
+  // hai. Sirf isi login me dobara nahi poochha jayega; agli
+  // login par pending raha to phir poochha jayega.
   const dismissMoodPrompt = useCallback(async () => {
     if (!userId || !currentPromptInfo) return;
-    const { scheduleKey } = currentPromptInfo;
+    dismissedThisLogin.current.keys.add(`${getTodayKey()}:${currentPromptInfo.scheduleKey}`);
     setCurrentPromptInfo(null);
     setMissedPromptsQueue([]);
-    void recordMoodSlotHandled(userId, getTodayKey(), scheduleKey, 'skipped');
   }, [userId, currentPromptInfo]);
 
   return {

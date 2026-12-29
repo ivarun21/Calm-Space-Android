@@ -496,8 +496,7 @@ export default function ExpertHome() {
 
       <MoodCheckInModal
         visible={moodModalVisible}
-        onClose={() => setMoodModalVisible(false)}
-        onSkip={() => { void dismissMoodPrompt(); }}
+        onClose={() => { setMoodModalVisible(false); void dismissMoodPrompt(); }}
         onSelectMood={handleSelectMood}
         studentName={profile?.name || 'Expert'}
         currentPromptInfo={currentPromptInfo}
