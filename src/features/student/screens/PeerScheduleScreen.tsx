@@ -774,6 +774,7 @@ export default function PeerSchedule() {
               disabled={loading}
             >
               {loading ? (
+              <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Saving...</Text>
               ) : (
                 <>
                   <Ionicons name="checkmark-circle" size={20} color="#fff" />
