@@ -18,6 +18,10 @@ import { applyActiveSosFilter } from '@/lib/sosCount';
 import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { bookingStatusLabel } from '@/lib/bookingStatus';
 import { requestEventPush } from '@/lib/notificationService';
+import {
+  ExportScope, bookingExportFileName, buildBookingExcel,
+  exportNameOptions, filterBookingsForExport,
+} from '@/lib/bookingExport';
 
 interface Props {
   onOpenSos: () => void;
@@ -71,6 +75,17 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [query, setQuery] = useState('');
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  // Export (Varun, 29 Dec 2026): Filter ke side Export button,
+  // Excel download — all expert/peer ya ek naam, date aur status.
+  const [showExport, setShowExport] = useState(false);
+  const [exportBookings, setExportBookings] = useState<AdminBooking[] | null>(null);
+  const [exportScope, setExportScope] = useState<ExportScope>('all');
+  const [exportName, setExportName] = useState('');
+  const [exportStatus, setExportStatus] = useState('all');
+  const [exportRange, setExportRange] = useState('all');
+  const [exportFrom, setExportFrom] = useState('');
+  const [exportTo, setExportTo] = useState('');
+  const [exporting, setExporting] = useState(false);
   const [bookingsExpanded, setBookingsExpanded] = useState(false);
   const [refreshing, setRefreshing] = useState(true);
   // SOS may only say "all clear" after a fresh successful check
@@ -207,6 +222,82 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
   // Lambi list pehle chhoti: kuch hi booking dikhen, Show more par saari.
   const shownBookings = bookingsExpanded ? visible : visible.slice(0, 5);
 
+  // Export ke liye saari bookings (page wali list sirf 50 hai).
+  const openExport = async () => {
+    setShowExport(true);
+    if (exportBookings) return;
+    const all: AdminBooking[] = [];
+    for (let from = 0; from < 5000; from += 1000) {
+      const { data, error } = await supabase
+        .from('book_request')
+        .select('id, student_id, expert_id, student_name, expert_name, user_name, session_date, session_time, status, session_type, created_at')
+        .order('session_date', { ascending: true })
+        .range(from, from + 999);
+      if (error) break;
+      const rows = (data ?? []).map((row: any) => normalizeAdminBooking(row));
+      all.push(...rows);
+      if (rows.length < 1000) break;
+    }
+    setExportBookings(all.length ? all : bookings);
+  };
+
+  const exportDates = (): { fromDate: string; toDate: string } => {
+    if (exportRange === 'custom') return { fromDate: exportFrom, toDate: exportTo };
+    if (exportRange === 'all') return { fromDate: '', toDate: '' };
+    const today = new Date();
+    const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (exportRange === 'today') return { fromDate: iso(today), toDate: iso(today) };
+    if (exportRange === 'month') {
+      return { fromDate: iso(new Date(today.getFullYear(), today.getMonth(), 1)), toDate: '' };
+    }
+    const days = exportRange === '7d' ? 6 : 29;
+    const start = new Date(today); start.setDate(start.getDate() - days);
+    return { fromDate: iso(start), toDate: '' };
+  };
+
+  const exportOptions = {
+    scope: exportScope, name: exportName, status: exportStatus, ...exportDates(),
+  };
+  const exportRows = exportBookings
+    ? filterBookingsForExport(exportBookings, exportOptions) : [];
+  const exportNames = exportBookings && (exportScope === 'oneExpert' || exportScope === 'onePeer')
+    ? exportNameOptions(exportBookings, exportScope === 'onePeer' ? 'peer' : 'expert')
+        .filter((o) => o.name.toLowerCase().includes(exportName.trim().toLowerCase()))
+        .slice(0, 6)
+    : [];
+
+  const downloadExcel = async () => {
+    if (exporting) return;
+    if ((exportScope === 'oneExpert' || exportScope === 'onePeer') && !exportName.trim()) {
+      Alert.alert('Choose a name', 'Please search and tap the expert or peer name first.');
+      return;
+    }
+    if (!exportRows.length) {
+      Alert.alert('No bookings', 'No bookings match this export. Change the name, date or status.');
+      return;
+    }
+    setExporting(true);
+    try {
+      const FileSystem = await import('expo-file-system/legacy');
+      const Sharing = await import('expo-sharing');
+      const uri = `${FileSystem.cacheDirectory}${bookingExportFileName(exportOptions)}`;
+      await FileSystem.writeAsStringAsync(uri, buildBookingExcel(exportRows));
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'application/vnd.ms-excel',
+          dialogTitle: 'Download bookings Excel',
+          UTI: 'com.microsoft.excel.xls',
+        });
+      } else {
+        Alert.alert('Excel ready', 'Sharing is not available on this device.');
+      }
+    } catch {
+      Alert.alert('Export failed', 'Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const cancelBooking = async (booking: AdminBooking) => {
     if (cancellingId) return;
     setCancellingId(booking.id);
@@ -296,6 +387,18 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
     <>
       <View style={[styles.headerRow, { marginTop: 20, marginBottom: 14 }]}>
         <Text style={[styles.heading, { marginBottom: 0, flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Recent bookings</Text>
+        {bookingsOnly && (
+          <TouchableOpacity
+            style={styles.exportButton}
+            onPress={() => { void openExport(); }}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Export bookings to Excel"
+          >
+            <Ionicons name="download-outline" size={17} color="#FFFFFF" />
+            <Text style={styles.exportButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Export</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
           style={[styles.filterButton, statusFilter !== 'all' && styles.filterButtonActive]}
           onPress={() => setShowFilterMenu(true)}
@@ -320,6 +423,114 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
         returnKeyType="search"
         accessibilityLabel="Search bookings"
       />
+
+      {/* Export sheet: kiska data, kab se kab tak, status — Excel download */}
+      <Modal statusBarTranslucent navigationBarTranslucent
+        visible={showExport}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setShowExport(false)}
+      >
+        <View style={styles.filterMenuOverlay}>
+          <TouchableOpacity style={styles.filterMenuBackdrop} activeOpacity={1}
+            onPress={() => setShowExport(false)}
+            accessibilityRole="button" accessibilityLabel="Close export" />
+          <View style={[styles.filterMenuCard, styles.exportCard]}>
+            <Text style={styles.filterMenuTitle}>Export bookings</Text>
+            <Text style={styles.exportLabel}>Whose bookings?</Text>
+            <View style={styles.chipRow}>
+              {([
+                ['all', 'All bookings'], ['experts', 'All Experts'],
+                ['peers', 'All Peers'], ['oneExpert', 'One Expert'],
+                ['onePeer', 'One Peer'],
+              ] as [ExportScope, string][]).map(([value, label]) => (
+                <TouchableOpacity key={value} activeOpacity={0.85}
+                  style={[styles.chip, exportScope === value && styles.chipActive]}
+                  onPress={() => { setExportScope(value); setExportName(''); }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: exportScope === value }}>
+                  <Text style={[styles.chipText, exportScope === value && styles.chipTextActive]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            {(exportScope === 'oneExpert' || exportScope === 'onePeer') && (
+              <>
+                <TextInput
+                  value={exportName}
+                  onChangeText={setExportName}
+                  placeholder={exportScope === 'onePeer' ? 'Search peer name...' : 'Search expert name...'}
+                  placeholderTextColor="#6E6A85"
+                  style={styles.search}
+                  maxLength={INPUT_LIMITS.search}
+                  accessibilityLabel="Search expert or peer name for export"
+                />
+                {exportNames.map((option) => (
+                  <TouchableOpacity key={option.name} activeOpacity={0.85}
+                    style={styles.exportNameRow}
+                    onPress={() => setExportName(option.name)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Export bookings of ${option.name}`}>
+                    <Text style={styles.exportNameText}>{option.name}</Text>
+                    <Text style={styles.note}>{option.count} bookings</Text>
+                  </TouchableOpacity>
+                ))}
+              </>
+            )}
+            <Text style={styles.exportLabel}>Date</Text>
+            <View style={styles.chipRow}>
+              {[['all', 'All time'], ['today', 'Today'], ['7d', 'Last 7 days'],
+                ['30d', 'Last 30 days'], ['month', 'This month'],
+                ['custom', 'Custom']].map(([value, label]) => (
+                <TouchableOpacity key={value} activeOpacity={0.85}
+                  style={[styles.chip, exportRange === value && styles.chipActive]}
+                  onPress={() => setExportRange(value)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: exportRange === value }}>
+                  <Text style={[styles.chipText, exportRange === value && styles.chipTextActive]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            {exportRange === 'custom' && (
+              <View style={styles.dateRow}>
+                <TextInput value={exportFrom} onChangeText={setExportFrom}
+                  placeholder="From YYYY-MM-DD" placeholderTextColor="#6E6A85"
+                  style={[styles.search, styles.dateInput]} maxLength={10}
+                  accessibilityLabel="Export from date" />
+                <TextInput value={exportTo} onChangeText={setExportTo}
+                  placeholder="To YYYY-MM-DD" placeholderTextColor="#6E6A85"
+                  style={[styles.search, styles.dateInput]} maxLength={10}
+                  accessibilityLabel="Export to date" />
+              </View>
+            )}
+            <Text style={styles.exportLabel}>Status</Text>
+            <View style={styles.chipRow}>
+              {filterOptions.map((option) => (
+                <TouchableOpacity key={option.value} activeOpacity={0.85}
+                  style={[styles.chip, exportStatus === option.value && styles.chipActive]}
+                  onPress={() => setExportStatus(option.value)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: exportStatus === option.value }}>
+                  <Text style={[styles.chipText, exportStatus === option.value && styles.chipTextActive]}>{option.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <Text style={styles.note}>
+              {exportBookings
+                ? `${exportRows.length} bookings will download in Excel, with a summary of who did how many bookings and with which students.`
+                : 'Loading bookings...'}
+            </Text>
+            <TouchableOpacity activeOpacity={0.85}
+              style={[styles.downloadBtn, exporting && { opacity: 0.5 }]}
+              disabled={exporting}
+              onPress={() => { void downloadExcel(); }}
+              accessibilityRole="button" accessibilityLabel="Download Excel"
+              accessibilityState={{ disabled: exporting, busy: exporting }}>
+              <Ionicons name="download-outline" size={19} color="#FFFFFF" />
+              <Text style={styles.downloadText}>{exporting ? 'Preparing...' : 'Download Excel'}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Filter menu: All/Pending/Approved/Rejected/Cancelled/Complete yahi hain */}
       <Modal statusBarTranslucent navigationBarTranslucent
@@ -573,6 +784,37 @@ const styles = StyleSheet.create({
     fontSize: 15, fontWeight: '600', color: '#171233', flexShrink: 1,
   },
   filterMenuOptionTextActive: { fontWeight: '800' },
+  exportButton: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44,
+    paddingHorizontal: 11, borderRadius: 22, marginLeft: 8,
+    backgroundColor: '#5B4BC4', flexShrink: 0,
+  },
+  exportButtonText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
+  exportCard: { maxHeight: '92%' },
+  exportLabel: { fontSize: 14, fontWeight: '700', color: '#171233', marginTop: 6 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    minHeight: 40, justifyContent: 'center', paddingHorizontal: 13,
+    borderRadius: 20, backgroundColor: '#F7F0FE', borderWidth: 1,
+    borderColor: '#D9CFF5',
+  },
+  chipActive: { backgroundColor: '#5B4BC4', borderColor: '#5B4BC4' },
+  chipText: { fontSize: 13, fontWeight: '600', color: '#171233' },
+  chipTextActive: { color: '#FFFFFF', fontWeight: '700' },
+  exportNameRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    minHeight: 44, paddingHorizontal: 14, borderRadius: 16,
+    backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#D9CFF5',
+  },
+  exportNameText: { fontSize: 15, fontWeight: '600', color: '#171233', flexShrink: 1 },
+  dateRow: { flexDirection: 'row', gap: 8 },
+  dateInput: { flex: 1, marginBottom: 0, paddingHorizontal: 14, fontSize: 14 },
+  downloadBtn: {
+    minHeight: 52, flexDirection: 'row', gap: 8, justifyContent: 'center',
+    alignItems: 'center', borderRadius: 26, backgroundColor: '#5B4BC4',
+    marginTop: 8,
+  },
+  downloadText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
   note: { fontSize: 14, color: '#4B4560', marginTop: 4 },
   bookingCard: {
     backgroundColor: '#F7F0FE', borderRadius: 24, padding: 16, marginBottom: 12,
