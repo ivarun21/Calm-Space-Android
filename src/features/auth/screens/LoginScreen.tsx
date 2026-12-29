@@ -30,6 +30,7 @@ import {
 } from '@/lib/adminUpdates';
 import { ACCOUNT_NOT_FOUND_MESSAGE } from '@/lib/userError';
 import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
+import { readSavedLoginIdentifier, saveLoginIdentifier } from '@/lib/loginAutofill';
 
 // Keep the existing header offset, but grow it on devices with a taller status bar/notch.
 const HEADER_TOP_PADDING = topSafePadding(60, 20);
@@ -49,6 +50,9 @@ export default function FrontPage() {
   const [isRedirecting, setIsRedirecting] = useState(false);
   // Synchronous guards prevent duplicate auth requests before React rerenders.
   const loginRequestInFlight = useRef(false);
+  // User ne box mein khud likha ho to saved identifier us par
+  // nahi chadhna chahiye (autofill sirf khaali box bharta hai).
+  const loginEditedRef = useRef(false);
   const redirectedForUserRef = useRef<string | null>(null);
   const { session, loading } = useAuth();
   // Redirect effect ke guard refs se padhe jate hain: state deps me
@@ -92,6 +96,19 @@ export default function FrontPage() {
     })();
     return () => { active = false; };
   }, [loading, session?.user?.id]);
+
+  // Autofill: aakhri safal login ka email/registration number
+  // pehle se bhara mile. User badalna chahe to box mein likh
+  // de, wahi chalega; password phone ka apna autofill bharega.
+  useEffect(() => {
+    let active = true;
+    void readSavedLoginIdentifier().then((saved) => {
+      if (active && saved && !loginEditedRef.current) {
+        setLoginInput((current) => (current ? current : saved));
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   const isCaptchaAuthError = (error: { message?: string } | null | undefined) => {
     const message = (error?.message || '').toLowerCase();
@@ -390,6 +407,9 @@ useEffect(() => {
         Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
         return;
       }
+      // Agli baar ke liye ye email/registration number yaad
+      // rakho (password kabhi nahi).
+      void saveLoginIdentifier(parsedInput.value);
       Toast.show({ type: 'success', text1: 'Login successful', position: 'top', visibilityTime: 2000 });
       // Password se private key banti hai: dusre phone par wahi login
       // se messages/journal khul jate hain. Purane booking reason
@@ -427,7 +447,6 @@ useEffect(() => {
       }
       void recordLoginAttempt(email, true);
       void recordAudit('auth.login', 'auth', signInData.user?.id ?? null);
-      setLoginInput('');
       setPassword('');
       setIsLoading(false);
       // useEffect will automatically redirect when session updates
@@ -460,11 +479,11 @@ useEffect(() => {
           <Text style={[styles.welcomeTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Welcome Back</Text>
 
           <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Email-Id / Registration No.</Text>
-          <TextInput onFocus={scrollFocusedIntoView} style={styles.input} placeholder="Email or registration number" placeholderTextColor="#6E6A85" value={loginInput} onChangeText={setLoginInput} autoCapitalize="none" autoCorrect={false} keyboardType="default" maxLength={INPUT_LIMITS.loginId} accessibilityLabel="Email-Id or Registration Number" />
+          <TextInput onFocus={scrollFocusedIntoView} style={styles.input} placeholder="Email or registration number" placeholderTextColor="#6E6A85" value={loginInput} onChangeText={(text) => { loginEditedRef.current = true; setLoginInput(text); }} autoCapitalize="none" autoCorrect={false} keyboardType="default" autoComplete="username" textContentType="username" importantForAutofill="yes" returnKeyType="next" maxLength={INPUT_LIMITS.loginId} accessibilityLabel="Email-Id or Registration Number" />
 
           <Text style={[styles.inputLabel, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Password</Text>
           <View style={styles.passwordContainer}>
-            <TextInput onFocus={scrollFocusedIntoView} style={styles.passwordInput} placeholder="••••••••" placeholderTextColor="#6E6A85" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Password" />
+            <TextInput onFocus={scrollFocusedIntoView} style={styles.passwordInput} placeholder="••••••••" placeholderTextColor="#6E6A85" value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible} autoCapitalize="none" autoCorrect={false} autoComplete="current-password" textContentType="password" importantForAutofill="yes" returnKeyType="done" onSubmitEditing={() => { void signInWithEmail(); }} maxLength={INPUT_LIMITS.newPassword} accessibilityLabel="Password" />
             <TouchableOpacity onPress={() => setPasswordVisible(!passwordVisible)} style={styles.eyeIcon} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}>
               <Ionicons name={passwordVisible ? 'eye' : 'eye-off'} size={22} color="#6E6A85" />
             </TouchableOpacity>
