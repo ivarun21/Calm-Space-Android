@@ -5,7 +5,7 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import {  ActivityIndicator,  FlatList,  Image,   Modal,  SafeAreaView,  ScrollView,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  useWindowDimensions,  View} from 'react-native';
+import {   FlatList,  Image,   Modal,  SafeAreaView,  ScrollView,  StyleSheet,  Text,  TextInput,  TouchableOpacity,  useWindowDimensions,  View} from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 import { LearningResource } from '@/types/LearningResource';
@@ -482,7 +482,6 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                 <View style={styles.modalActions}>
                   {downloadingId !== null ? (
                     <View style={styles.downloadingContainer}>
-                      <ActivityIndicator size="small" color="#8B7AC8" />
                       <Text style={[styles.downloadingText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Opening...</Text>
                     </View>
                   ) : (
@@ -528,7 +527,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                 accessibilityState={{ disabled: uploading, busy: uploading }}
               >
                 {uploading
-                  ? <ActivityIndicator color="#fff" accessibilityLabel="Uploading resource" />
+                  ? <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Uploading...</Text>
                   : <Text style={[styles.uploadButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Upload</Text>}
               </TouchableOpacity>
             </ScrollView>
