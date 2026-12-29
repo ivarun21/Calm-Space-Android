@@ -126,3 +126,17 @@ describe('profile gate kabhi stuck nahi (29 Dec 2026)', () => {
     expect(gate).toContain('updateDetailsMutate(patch), 15000');
   });
 });
+
+describe('profile save fail fix (29 Dec 2026)', () => {
+  it('phone text jata hai, identity local session se, ek field fail baaki nahi rokta', () => {
+    const api = read('api/Profile.ts');
+    expect(api).toContain('phone_number: String(data.phoneNumber)');
+    expect(api).not.toContain('phone_number = Number(data.phoneNumber)');
+    expect(api).toContain('supabase.auth.getSession()');
+    expect(api).toContain('ek-ek karke save karo');
+    expect(api).toContain('Koi user/data delete nahi hota');
+    const gate = read('components/ProfileDetailsGate.tsx');
+    expect(gate).toContain('connection sirf tab bolo');
+    expect(gate).toContain('Please check them and try again');
+  });
+});

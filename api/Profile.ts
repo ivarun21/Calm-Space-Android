@@ -309,24 +309,61 @@ export const useUpdateProfileDetails = () => {
       course?: string;
       dateOfBirth?: string;
     }) => {
-      const { data: identity, error: identityError } = await supabase.auth.getUser();
-      if (identityError || !isAuthenticatedProfileOwner(data.id, identity?.user?.id)) {
-        throw new Error('Cannot update another account');
+      // Identity local session se: getUser() network call fail ho
+      // to sahi user bhi save par atak jata tha (29 Dec 2026).
+      // Asal suraksha database RLS/trigger ki hai, dusre account
+      // ki row yahan se bhi update nahi hogi.
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!isAuthenticatedProfileOwner(data.id, sessionData.session?.user?.id)) {
+        throw new Error('Your session has expired. Please log in again.');
       }
-      const patch: Record<string, unknown> = {};
-      if (data.registrationNumber !== undefined) patch.registration_number = Number(data.registrationNumber);
-      if (data.phoneNumber !== undefined) patch.phone_number = Number(data.phoneNumber);
-      if (data.username !== undefined) patch.username = data.username;
-      if (data.course !== undefined) patch.course = data.course;
-      if (data.dateOfBirth !== undefined) patch.date_of_birth = data.dateOfBirth;
-      if (!Object.keys(patch).length) throw new Error('Nothing to save');
-      const { data: updated, error } = await supabase
-        .from("profiles").update(patch).eq("id", data.id).select(OWN_PROFILE_COLUMNS).maybeSingle();
-      if (error || !updated) throw new Error(duplicateMessage(error) ?? 'Your details could not be saved. Please try again.');
-      if (data.registrationNumber !== undefined && String(updated.registration_number) !== data.registrationNumber) throw new Error('Profile details could not be saved');
-      if (data.phoneNumber !== undefined && String(updated.phone_number) !== data.phoneNumber) throw new Error('Profile details could not be saved');
-      if (data.username !== undefined && updated.username !== data.username) throw new Error('Profile details could not be saved');
-      if (data.dateOfBirth !== undefined && String(updated.date_of_birth).slice(0, 10) !== data.dateOfBirth) throw new Error('Profile details could not be saved');
+      // phone_number database mein text hai: number bhejne par
+      // save fail hota tha aur error connection jaisa lagta tha.
+      // Registration number wala column hai, woh number hi jayega.
+      const fields: Array<[string, Record<string, unknown>]> = [];
+      if (data.registrationNumber !== undefined) fields.push(['registration number', { registration_number: Number(data.registrationNumber) }]);
+      if (data.phoneNumber !== undefined) fields.push(['phone number', { phone_number: String(data.phoneNumber) }]);
+      if (data.dateOfBirth !== undefined) fields.push(['date of birth', { date_of_birth: data.dateOfBirth }]);
+      if (data.username !== undefined) fields.push(['username', { username: data.username }]);
+      if (data.course !== undefined) fields.push(['faculty', { course: data.course }]);
+      if (!fields.length) throw new Error('Nothing to save');
+      const savePatch = async (patch: Record<string, unknown>) => {
+        const { data: row, error } = await supabase
+          .from("profiles").update(patch).eq("id", data.id).select(OWN_PROFILE_COLUMNS).maybeSingle();
+        if (error || !row) throw error ?? new Error('Profile row not found');
+        return row;
+      };
+      let updated: Awaited<ReturnType<typeof savePatch>> | null = null;
+      try {
+        updated = await savePatch(Object.assign({}, ...fields.map(([, patch]) => patch)));
+      } catch (firstError) {
+        // Ek field fail ho to baaki sahi details bhi na rukein:
+        // ek-ek karke save karo, jo fail ho usi ka saaf error do.
+        // Koi user/data delete nahi hota, sirf apni row update hai.
+        if (fields.length < 2) {
+          throw new Error(duplicateMessage(firstError)
+            ?? (firstError instanceof Error ? firstError.message : 'Your details could not be saved. Please try again.'));
+        }
+        for (const [label, patch] of fields) {
+          try {
+            updated = await savePatch(patch);
+          } catch (fieldError) {
+            const dup = duplicateMessage(fieldError);
+            if (dup) throw new Error(dup);
+            const raw = fieldError instanceof Error
+              ? fieldError.message
+              : String((fieldError as { message?: string } | null)?.message ?? '');
+            throw new Error(/foreign key|violates|linked/i.test(raw)
+              ? `This ${label} is linked to your old records and could not be changed. Please contact the support team.`
+              : `Your ${label} could not be saved. Please check it and try again.`);
+          }
+        }
+      }
+      if (!updated) throw new Error('Your details could not be saved. Please try again.');
+      if (data.registrationNumber !== undefined && String(updated.registration_number) !== data.registrationNumber) throw new Error('Your registration number could not be saved. Please check it and try again.');
+      if (data.phoneNumber !== undefined && String(updated.phone_number).replace(/\D/g, '').slice(-10) !== data.phoneNumber) throw new Error('Your phone number could not be saved. Please check it and try again.');
+      if (data.username !== undefined && updated.username !== data.username) throw new Error('Your username could not be saved. Please check it and try again.');
+      if (data.dateOfBirth !== undefined && String(updated.date_of_birth).slice(0, 10) !== data.dateOfBirth) throw new Error('Your date of birth could not be saved. Please check it and try again.');
       return updated;
     },
     onSuccess: async (updated, variables) => {

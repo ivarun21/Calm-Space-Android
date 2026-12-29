@@ -263,11 +263,15 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : '';
-      setError(/already used|already taken/i.test(message)
+      // Saaf error: connection sirf tab bolo jab sach mein
+      // network/timeout ho, warna asal wajah field ke saath.
+      setError(/already used|already taken|could not be saved\. Please check|linked to your old records|session has expired/i.test(message)
         ? message
         : /foreign key|violates|linked/i.test(message)
           ? 'This registration number is linked to your old records and could not be changed. Please contact the support team.'
-          : 'Your details could not be saved. Please check your connection and try again.');
+          : /timeout|network|fetch|connection/i.test(message)
+            ? 'Your details could not be saved. Please check your connection and try again.'
+            : 'Your details could not be saved. Please check them and try again.');
     } finally {
       setBusy(false);
     }
