@@ -80,8 +80,11 @@ export const useProfile = (userId: string | null | undefined) => {
     },
     enabled: !!userId,
     // Profile cache se turant: dobara kholne par network ka
-    // wait nahi, peeche fresh data aa jata hai.
-    staleTime: 5 * 60 * 1000,
+    // wait nahi, peeche fresh data aa jata hai. Khaali (null)
+    // jawab cache mein mat rakho: login ke pal session na mila
+    // ho to null 5 minute chipak jata tha aur asal Admin ko bhi
+    // "Support Team access required" dikhta tha (29 Dec 2026).
+    staleTime: (query) => (query.state.data ? 5 * 60 * 1000 : 0),
   });
 };
 

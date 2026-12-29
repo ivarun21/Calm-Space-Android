@@ -10,23 +10,25 @@ export function isVerifiedAdminAccount(
   profile: { id?: unknown; type?: unknown; email?: unknown } | null | undefined,
   authenticatedEmail?: string | null,
 ): boolean {
-  if (!requestedId || requestedId !== authenticatedId ||
-      profile?.id !== requestedId) {
-    return false;
-  }
-  // Sirf type ADMIN hona kaafi nahi: wahi ek Admin account chahiye,
-  // isliye profile email Admin account ka hona hi chahiye, aur auth
-  // email mila ho to woh bhi wahi hona chahiye. Normal Admin login
-  // (type ADMIN, dono email wahi) isse pass hota hai, aur panel
-  // check ke liye role Student/Peer/Expert karne ke baad bhi wahi
-  // account verify hota hai — type yahan jaan-boojh kar nahi dekha
-  // jata. Dusra koi account, type ADMIN ho tab bhi, isse Admin
-  // nahi banta.
-  if (!isAdminAccountEmail(profile?.email)) return false;
+  if (!requestedId || requestedId !== authenticatedId) return false;
+  // Dusre ki profile row kabhi saboot nahi banti.
+  if (profile?.id && profile.id !== requestedId) return false;
   const authEmail = typeof authenticatedEmail === 'string'
     ? authenticatedEmail.trim()
     : '';
-  return authEmail === '' || isAdminAccountEmail(authEmail);
+  // Asal Admin login ka auth email hi pakka saboot hai (Supabase
+  // session se aata hai, type nahi dekha jata — role switch ke
+  // baad bhi wahi account hai). Profile row load na ho, der se
+  // aaye ya uski email purani/khaali ho, tab bhi Admin Overview
+  // khulna chahiye; pehle profile email na milne par asal Admin
+  // ko bhi "Support Team access required" dikh raha tha
+  // (29 Dec 2026). Data ki asal rok server RLS hai.
+  if (isAdminAccountEmail(authEmail)) return true;
+  // Auth email mila hai par Admin wala nahi: dusra account hai,
+  // type ADMIN ho tab bhi Admin nahi banta.
+  if (authEmail !== '') return false;
+  // Auth email hi na mila ho to profile row ka Admin email chahiye.
+  return profile?.id === requestedId && isAdminAccountEmail(profile?.email);
 }
 
 export function isAllowedAdminRoleChange(

@@ -24,9 +24,14 @@ describe('admin identity and role change safeguards', () => {
     // bhi yahi pehchan use karta hai).
     expect(isVerifiedAdminAccount('a', 'a', { id: 'a', type: 'STUDENT', email: admin }, admin)).toBe(true);
     expect(isVerifiedAdminAccount('a', 'a', { id: 'a', type: 'EXPERT', email: admin }, admin)).toBe(true);
-    // Sirf profile email ya sirf auth email kaafi nahi.
+    // Profile email Admin ho par auth email dusra ho to nahi.
     expect(isVerifiedAdminAccount('a', 'a', { id: 'a', type: 'STUDENT', email: admin }, 'x@sgtuniversity.org')).toBe(false);
-    expect(isVerifiedAdminAccount('a', 'a', { id: 'a', type: 'STUDENT', email: 'x@sgtuniversity.org' }, admin)).toBe(false);
+    // Asal Admin auth email hi kaafi hai: profile load na ho ya
+    // uski email purani/khaali ho, Overview phir bhi khulega.
+    expect(isVerifiedAdminAccount('a', 'a', null, admin)).toBe(true);
+    expect(isVerifiedAdminAccount('a', 'a', undefined, admin)).toBe(true);
+    expect(isVerifiedAdminAccount('a', 'a', { id: 'a', type: 'ADMIN' }, admin)).toBe(true);
+    expect(isVerifiedAdminAccount('a', 'a', { id: 'a', type: 'STUDENT', email: 'x@sgtuniversity.org' }, admin)).toBe(true);
     expect(isVerifiedAdminAccount('a', 'b', { id: 'a', type: 'STUDENT', email: admin }, admin)).toBe(false);
   });
   it('rejects self-demotion and invalid target roles', () => {
