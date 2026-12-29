@@ -74,17 +74,6 @@ export default function SupportPage() {
           </TouchableOpacity>
           )}
         </View>
-        {/* Signed-in students/experts can send a help message from
-            the shelf too, not only from Settings. Admin area keeps
-            its own help handling (separate change). */}
-        {area !== 'admin' && (
-        <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 16 }}>
-          <TouchableOpacity style={styles.supportButton} onPress={() => router.push('/help' as Href)} accessibilityRole="button" accessibilityLabel="Help">
-            <SupportIcon name="help" label="Help" />
-            <Text style={[styles.supportButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Help</Text>
-          </TouchableOpacity>
-        </View>
-        )}
       </ScrollView>
     </View>
   );
