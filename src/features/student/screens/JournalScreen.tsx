@@ -83,6 +83,9 @@ export default function Journal() {
   const [gratitudeSaved, setGratitudeSaved] = useState(false);
   const [gratitudeDate, setGratitudeDate] = useState(getLocalDateKey());
   const [visibleCount, setVisibleCount] = useState(30);
+  // Recent notes select mode, message select jaisa hi.
+  const [isSelectMode, setIsSelectMode] = useState(false);
+  const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const viewRef = useRef<React.ElementRef<typeof View>>(null);
 
   // Background customization state
@@ -112,6 +115,8 @@ export default function Journal() {
     setJournalEntries([]);
     setSelectedDate(getLocalDateKey());
     setSearchQuery('');
+    setIsSelectMode(false);
+    setSelectedDates([]);
     setGratitudeEntries([]);
     setGratitudeInputs(['', '', '']);
     setGratitudeModal(false);
@@ -365,6 +370,62 @@ export default function Journal() {
   const openEntry = (entry: JournalEntry) => {
     setSelectedDate(entry.date);
     setJournalText(entry.text);
+  };
+  const startSelecting = (date: string) => {
+    setIsSelectMode(true);
+    setSelectedDates([date]);
+  };
+  const stopSelecting = () => {
+    setIsSelectMode(false);
+    setSelectedDates([]);
+  };
+  const toggleSelectDate = (date: string) => {
+    setSelectedDates((prev) => prev.includes(date)
+      ? prev.filter((d) => d !== date) : [...prev, date]);
+  };
+  // Delete selected/all: local copy + server row dono, encrypted
+  // sync wala hi raasta (syncJournalDay khaali text par row delete).
+  const deleteSelectedEntries = () => {
+    if (!userId || !selectedDates.length) return;
+    const dates = [...selectedDates];
+    const all = dates.length === journalEntries.length;
+    Alert.alert(
+      all ? 'Delete all notes?' : `Delete ${dates.length} note${dates.length === 1 ? '' : 's'}?`,
+      'Deleted notes cannot be recovered.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: all ? 'Delete All' : 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              const deleteUser = userId;
+              const next = journalEntriesRef.current.filter((e) => !dates.includes(e.date));
+              journalEntriesRef.current = next;
+              setJournalEntries(next);
+              dates.forEach((date) => {
+                pendingJournalSync.current.delete(date);
+                const timer = journalSyncTimers.current.get(date);
+                if (timer) clearTimeout(timer);
+                journalSyncTimers.current.delete(date);
+              });
+              if (dates.includes(selectedDateRef.current)) setJournalText('');
+              stopSelecting();
+              try {
+                await AsyncStorage.setItem(journalEntriesKey(deleteUser), JSON.stringify(next));
+                if (dates.includes(getLocalDateKey())) {
+                  await AsyncStorage.setItem(journalStorageKey(deleteUser, 'journal_text'), '');
+                }
+              } catch {
+                Alert.alert('Delete failed', 'Your notes could not be deleted on this device. Please try again.');
+                return;
+              }
+              await Promise.all(dates.map((date) => syncJournalDay(deleteUser, date, '')));
+            })();
+          },
+        },
+      ],
+    );
   };
   // Month arrows keep the same day (21 Dec -> 21 Nov), clamped to
   // the target month's last day and never past today.
@@ -737,16 +798,61 @@ export default function Journal() {
         )}
 
         <Text style={{ fontSize: 12, letterSpacing: 1.2, fontWeight: '700', color: '#4B4560', marginTop: 24, marginBottom: 12 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>RECENT</Text>
+        {isSelectMode && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 12, marginBottom: 12, borderBottomWidth: 1, borderBottomColor: '#EFE9FB' }}>
+            <TouchableOpacity
+              onPress={() => setSelectedDates(
+                selectedDates.length === filteredJournal.length ? [] : filteredJournal.map((e) => e.date))}
+              style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#E7E4FB' }}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: filteredJournal.length > 0 && selectedDates.length === filteredJournal.length }}
+              accessibilityLabel={selectedDates.length === filteredJournal.length ? 'Deselect all notes' : 'Select all notes'}>
+              <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#8B7AC8', alignItems: 'center', justifyContent: 'center', backgroundColor: filteredJournal.length > 0 && selectedDates.length === filteredJournal.length ? '#5B4BC4' : 'transparent' }}>
+                {filteredJournal.length > 0 && selectedDates.length === filteredJournal.length && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+              </View>
+              <Text style={{ fontSize: 12, fontWeight: '500', color: '#4B4560', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Select All</Text>
+            </TouchableOpacity>
+            {selectedDates.length > 0 && (
+              <TouchableOpacity onPress={deleteSelectedEntries}
+                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 24, backgroundColor: '#6D5BD0' }}
+                accessibilityRole="button"
+                accessibilityLabel={selectedDates.length === journalEntries.length ? 'Delete all notes' : `Delete ${selectedDates.length} notes`}>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: '#FFFFFF', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+                  {selectedDates.length === journalEntries.length ? 'Delete All' : `Delete (${selectedDates.length})`}
+                </Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity onPress={stopSelecting}
+              style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 'auto' }}
+              accessibilityRole="button" accessibilityLabel="Cancel selecting notes">
+              <Ionicons name="close" size={20} color="#4B4560" />
+            </TouchableOpacity>
+          </View>
+        )}
+        {isSelectMode && filteredJournal.length > 0 && (
+          <View style={{ backgroundColor: '#FDEBD7', borderRadius: 16, padding: 12, marginBottom: 12 }}>
+            <Text style={{ color: '#C27B33', fontSize: 13 }}>
+              <Ionicons name="bulb-outline" size={15} color="#C99536" /> Tap more notes to select them, then Delete
+            </Text>
+          </View>
+        )}
         {filteredJournal.slice(0, visibleCount).map((entry, i) => {
           const d = new Date(`${entry.date}T00:00:00`);
           const title = entry.text.trim().split('\n')[0] || 'Journal entry';
           return (
-            <TouchableOpacity key={entry.date} onPress={() => openEntry(entry)}
+            <TouchableOpacity key={entry.date}
+              onPress={() => { if (isSelectMode) toggleSelectDate(entry.date); else openEntry(entry); }}
+              onLongPress={() => startSelecting(entry.date)}
               accessibilityRole="button" accessibilityLabel={`Open journal entry ${entry.date}`}
-              accessibilityState={{ selected: selectedDate === entry.date }}
+              accessibilityState={{ selected: isSelectMode ? selectedDates.includes(entry.date) : selectedDate === entry.date }}
               style={{ backgroundColor: '#F7F0FE', borderRadius: 24, padding: 18, marginBottom: 16,
                 borderLeftWidth: 5, borderLeftColor: ['#7FB069', '#E8A33D', '#2E6BD8', '#E9A5B4'][i % 4],
                 shadowColor: '#8B7AC8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
+              {isSelectMode && (
+                <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#8B7AC8', alignItems: 'center', justifyContent: 'center', marginBottom: 8, backgroundColor: selectedDates.includes(entry.date) ? '#5B4BC4' : 'transparent' }}>
+                  {selectedDates.includes(entry.date) && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+                </View>
+              )}
               <Text style={{ fontSize: 17, fontWeight: '800', color: '#171233' , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
                 <Ionicons name={entry.date === getLocalDateKey() ? 'sunny-outline' : 'moon-outline'} size={15} color="#5B4BC4" /> {title}
               </Text>
