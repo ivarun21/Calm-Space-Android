@@ -17,6 +17,7 @@ import { chatClearPrefix } from '@/lib/chatClearStorage';
 import { profilePhotoStorageKey } from '@/lib/profilePhotoStorage';
 import { transientToolkitKeys } from '@/lib/localDataCleanup';
 import { logger } from '@/lib/logger';
+import { beginIntentionalSignOut } from '@/lib/sessionBackup';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
 import {
   beginPushLogout,
@@ -174,8 +175,14 @@ async function signOutCurrentSessionInner(): Promise<SessionLogoutResult> {
     // karne par signOut fail hone par bhi chat cache, private key
     // aur profile/role cache ud jaata tha aur user andar rehte
     // hue bhi apna data "Private" dekhne lagta tha.
+    // Sirf is phone ka logout (Varun, 29 Dec 2026): bina scope
+    // wala signOut sab phone ka session khatm kar deta tha, isliye
+    // dusre phone par login/logout karte hi purana phone khud
+    // logout ho jata tha. scope 'local' se 2-3 phone par wahi
+    // account saath chalta hai, logout sirf yahin hota hai.
+    beginIntentionalSignOut();
     const { error: signOutError } = await withNetworkTimeout(
-      supabase.auth.signOut(), 15_000, 'Sign out',
+      supabase.auth.signOut({ scope: 'local' }), 15_000, 'Sign out',
     );
     if (signOutError) throw new Error('Sign-out could not be confirmed');
     signedOut = true;

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { beginIntentionalSignOut } from '@/lib/sessionBackup';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet } from 'react-native';
@@ -84,7 +85,7 @@ export default function ResetPassword() {
   }, [isRecoverySession]);
   useEffect(() => () => {
     if (recoveryEstablished.current) {
-      void supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      beginIntentionalSignOut(); void supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     }
   }, []);
 
@@ -92,7 +93,7 @@ export default function ResetPassword() {
   // it cannot be reused as a general login.
   const leaveWithSignOut = async () => {
     try {
-      await supabase.auth.signOut({ scope: 'local' });
+      beginIntentionalSignOut(); await supabase.auth.signOut({ scope: 'local' });
     } catch {
       // Local sign-out is best-effort; still leave the reset screen.
     }

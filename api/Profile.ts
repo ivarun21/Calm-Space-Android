@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { beginIntentionalSignOut } from "@/lib/sessionBackup";
 import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout } from "@/lib/networkTimeout";
 import { Profile } from "@/types/Profile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -169,7 +170,7 @@ export const useDeleteAccount = () => {
         const { data: after, error: afterError } = await supabase.auth.getUser();
         if (isAccountGoneAfterDelete(afterError?.status, !!after?.user)) {
           const { error: signOutError } =
-            await supabase.auth.signOut({ scope: 'local' });
+            beginIntentionalSignOut(); await supabase.auth.signOut({ scope: 'local' });
           return { success: true, signOutFailed: !!signOutError };
         }
         logger.warn('delete_my_account RPC failed, trying Edge Function',
@@ -202,6 +203,7 @@ export const useDeleteAccount = () => {
       // server user. The account is already deleted at this point, so a
       // sign-out failure is a warning on a successful deletion, never a
       // failed deletion the user might retry against a gone account.
+      beginIntentionalSignOut();
       const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
       return { success: true, signOutFailed: !!signOutError };
     },

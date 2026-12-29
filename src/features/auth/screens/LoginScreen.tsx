@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { beginIntentionalSignOut } from '@/lib/sessionBackup';
 import Toast from 'react-native-toast-message';
 import { useAuth } from '@/providers/AuthProvider';
 import { logger } from '@/lib/logger';
@@ -237,7 +238,7 @@ useEffect(() => {
           ensureOwnProfile(sessionUser),
         ]);
         if (blocked) {
-          await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+          beginIntentionalSignOut(); await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
           Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);
           setIsRedirecting(false);
           return;
@@ -245,7 +246,7 @@ useEffect(() => {
         if (cancelled) return;
 
         if (profileType === 'ACCOUNT_NOT_FOUND') {
-          await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+          beginIntentionalSignOut(); await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
           Alert.alert(ACCOUNT_NOT_FOUND_MESSAGE);
           setIsRedirecting(false);
           return;
@@ -383,7 +384,7 @@ useEffect(() => {
       // Admin-blocked hai to success dikhaye bina hi bahar rakho.
       if (signInData.user?.id &&
           await fetchAdminBlockedStatus(signInData.user.id)) {
-        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        beginIntentionalSignOut(); await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
         setPassword('');
         setIsLoading(false);
         Alert.alert('Account blocked', ADMIN_BLOCKED_MESSAGE);

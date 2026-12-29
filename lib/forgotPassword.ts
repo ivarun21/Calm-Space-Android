@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { beginIntentionalSignOut } from '@/lib/sessionBackup';
 import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 import { validateEmail, validateRegistrationNumber } from '@/lib/validation';
 
@@ -184,7 +185,7 @@ export async function verifyResetOtp(
   try {
     const marked = await client.rpc('mark_reset_otp_used');
     if (!marked.error && marked.data !== true) {
-      await client.auth.signOut({ scope: 'local' });
+      beginIntentionalSignOut(); await client.auth.signOut({ scope: 'local' });
       return false;
     }
   } catch {
@@ -407,7 +408,7 @@ export async function abandonPasswordReset(
   client: any = supabase,
 ): Promise<void> {
   try {
-    await client.auth.signOut({ scope: 'local' });
+    beginIntentionalSignOut(); await client.auth.signOut({ scope: 'local' });
   } catch {
     // Session band karna best effort hai, password nahi badla hai.
   }

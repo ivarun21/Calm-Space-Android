@@ -1,4 +1,5 @@
 import { logger } from '@/lib/logger';
+import { beginIntentionalSignOut } from '@/lib/sessionBackup';
 import type * as React from 'react';
 import { useFonts } from 'expo-font';
 import { router, Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
@@ -233,7 +234,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     try {
       await signOutCurrentSession();
     } catch {
-      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      beginIntentionalSignOut(); await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     } finally {
       setGateSignOutBusy(false);
     }

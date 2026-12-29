@@ -8,7 +8,11 @@ import { ensureDailyMoodReminder, ensureMotivationalQuoteSchedule, registerForPu
 import { ACCOUNT_NOT_FOUND_NOTICE_KEY, ADMIN_BLOCKED_NOTICE_KEY, fetchAdminBlockedStatus } from "@/lib/adminUpdates";
 import { isAccountNotFoundError } from "@/lib/userError";
 import { subscribeWithResubscribe, uniqueChannelName } from "@/lib/realtimeChannel";
-import { clearLocalAccountData } from "@/lib/sessionLogout";
+import { clearLocalAccountData, isLogoutInFlight } from "@/lib/sessionLogout";
+import {
+    beginIntentionalSignOut, isIntentionalSignOut,
+    readSessionBackup, saveSessionBackup,
+} from "@/lib/sessionBackup";
 import { runAppMaintenance } from "@/lib/appMaintenance";
 import { isAdminAccountEmail } from "@/lib/adminAccount";
 import { withNetworkTimeout } from "@/lib/networkTimeout";
@@ -37,12 +41,64 @@ export default function AuthProvider({ children }: PropsWithChildren) {
     const [sessionCheckFailed, setSessionCheckFailed] = useState(false);
     const [sessionRetryNonce, setSessionRetryNonce] = useState(0);
     const sessionKeyRef = useRef<string | null>(null);
+    const lastSessionRef = useRef<Session | null>(null);
+    const restoreInFlightRef = useRef(false);
 
     // Supabase fires INITIAL_SESSION, getSession() and TOKEN_REFRESHED with
     // equivalent sessions. Replacing state for each one re-renders the whole
     // tree and makes the login screen blink, so keep the existing object
     // unless the user or access token actually changed.
+    // Khaali session aana logout nahi hai (Varun, 29 Dec 2026):
+    // refresh fail, net band ya dusre phone ka login is phone ko
+    // bahar nahi nikalega. Sirf jaan-boojh kar sign-out (Logout
+    // button, blocked/deleted, recovery band) asal logout hai.
+    // Baaki haalat mein aakhri session rakho aur backup se
+    // refresh dobara try karte raho; net wapas aate hi session
+    // khud taaza ho jayega, user ko dobara login nahi karna.
+    const restoreSession = () => {
+        if (restoreInFlightRef.current) return;
+        restoreInFlightRef.current = true;
+        void (async () => {
+            try {
+                for (let attempt = 0; attempt < 6; attempt++) {
+                    if (isIntentionalSignOut() || isLogoutInFlight()) return;
+                    const backup = lastSessionRef.current ?? await readSessionBackup();
+                    if (!backup) return;
+                    const { data, error } = await supabase.auth.setSession({
+                        access_token: backup.access_token,
+                        refresh_token: backup.refresh_token,
+                    }).catch(() => ({ data: { session: null }, error: new Error('restore') }));
+                    if (!error && data.session) {
+                        applySession(data.session);
+                        return;
+                    }
+                    await new Promise((resolve) =>
+                        setTimeout(resolve, Math.min(2000 * 2 ** attempt, 30000)));
+                }
+            } finally {
+                restoreInFlightRef.current = false;
+            }
+        })();
+    };
+
     const applySession = (nextSession: Session | null) => {
+        if (nextSession) {
+            lastSessionRef.current = nextSession;
+            void saveSessionBackup(nextSession).catch(() => undefined);
+        } else if (
+            lastSessionRef.current
+            && !isIntentionalSignOut()
+            && !isLogoutInFlight()
+        ) {
+            // Auto-logout band: purana session hi rakho, login
+            // par mat bhejo, peeche refresh try karo.
+            setLoading(false);
+            setSessionCheckFailed(false);
+            restoreSession();
+            return;
+        } else {
+            lastSessionRef.current = null;
+        }
         const key = nextSession ? `${nextSession.user.id}:${nextSession.access_token}` : null;
         if (key !== sessionKeyRef.current) {
             sessionKeyRef.current = key;
@@ -74,6 +130,24 @@ export default function AuthProvider({ children }: PropsWithChildren) {
         // khaali maan kar login par nahi bhejte, sirf Try again
         // wala rasta dikhta hai aur pakka jawab (auth event ya
         // retry) aate hi app wahi se aage badhta hai.
+        // App khulte hi session khaali mile par backup copy ho to
+        // woh logout nahi hai: backup wala session lagao aur
+        // refresh peeche try karo. Backup bhi na ho tabhi login.
+        const applyOrBackup = async (found: Session | null) => {
+            if (found || isIntentionalSignOut()) {
+                applySession(found);
+                return;
+            }
+            const backup = await readSessionBackup().catch(() => null);
+            if (!mounted) return;
+            if (backup) {
+                applySession(backup);
+                restoreSession();
+            } else {
+                applySession(null);
+            }
+        };
+
         void withNetworkTimeout(
             supabase.auth.getSession(), 10_000, 'Session check',
         )
@@ -81,7 +155,7 @@ export default function AuthProvider({ children }: PropsWithChildren) {
                 if (!mounted || authEventReceived) return;
                 if (error) logger.warn('Unable to restore auth session');
                 authEventReceived = true;
-                applySession(data.session);
+                void applyOrBackup(data.session);
             })
             .catch(() => {
                 if (mounted && !authEventReceived) {
@@ -103,7 +177,7 @@ export default function AuthProvider({ children }: PropsWithChildren) {
                 .then(({ data }) => {
                     if (!mounted || authEventReceived) return;
                     authEventReceived = true;
-                    applySession(data.session);
+                    void applyOrBackup(data.session);
                 })
                 .catch(() => {
                     if (mounted && !authEventReceived) {
@@ -126,6 +200,9 @@ export default function AuthProvider({ children }: PropsWithChildren) {
                 void supabase.auth.getSession().then(({ data }) => {
                     const uid = data.session?.user.id;
                     if (uid) void registerForPushNotificationsAsync(uid).catch(() => undefined);
+                    // Wapas aane par session khaali mile to logout
+                    // nahi: backup se wapas lagao.
+                    else if (lastSessionRef.current && !isIntentionalSignOut()) restoreSession();
                 }).catch(() => undefined);
             } else void supabase.auth.stopAutoRefresh();
         });
@@ -185,6 +262,7 @@ export default function AuthProvider({ children }: PropsWithChildren) {
                 } catch {
                     // Notice na save ho to bhi logout nahi rukega.
                 }
+                beginIntentionalSignOut();
                 await clearLocalAccountData(sessionUserId).catch(() => undefined);
                 await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
                 return;
@@ -197,6 +275,7 @@ export default function AuthProvider({ children }: PropsWithChildren) {
             } catch {
                 // Notice na save ho to bhi logout rukna nahi chahiye.
             }
+            beginIntentionalSignOut();
             await clearLocalAccountData(sessionUserId).catch(() => undefined);
             await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
         };
