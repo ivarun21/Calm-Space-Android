@@ -49,6 +49,21 @@ export function formatSlotTime(value: unknown): string {
 
 /** Sessions never start before 9:00 AM (Varun, 21 Dec 2026). */
 export const SLOT_DAY_START = '09:00:00';
+/** Sessions end by 4:00 PM; nothing after that (Varun, 29 Dec 2026). */
+export const SLOT_DAY_END = '16:00:00';
+
+/**
+ * True only for a slot fully inside 9:00 AM-4:00 PM. A legacy row
+ * with no usable end time counts only when a normal 50-minute
+ * session starting then still ends by 4:00 PM.
+ */
+export function isSlotWithinDay(startValue: unknown, endValue?: unknown): boolean {
+  const start = normalizeSessionTime(startValue);
+  if (!start || start < SLOT_DAY_START || start >= SLOT_DAY_END) return false;
+  const end = normalizeSessionTime(endValue);
+  if (end) return end > start && end <= SLOT_DAY_END;
+  return start <= '15:10:00';
+}
 
 /** True for a Sunday YYYY-MM-DD (local calendar day, never UTC). */
 export function isSundayDateString(date: string): boolean {
@@ -73,7 +88,7 @@ export function isBookedSlot(slot: BookableSlotLike): boolean {
 
 /**
  * Slots a student may still book: available, not booked, not in the
- * past, never on a Sunday, and never starting before 9:00 AM. Past
+ * past, never on a Sunday, and fully inside 9:00 AM-4:00 PM. Past
  * dates and Sundays yield none (old Sunday/8 AM rows already in the
  * database stay hidden); for today, start times at/before the local
  * current time are hidden.
@@ -92,7 +107,7 @@ export function filterBookableSlots<T extends BookableSlotLike>(
     // false hides a slot, otherwise old experts show no times at all.
     if (slot.is_available === false || isBookedSlot(slot)) return false;
     const start = normalizeSessionTime(slot.start_time);
-    if (!start || start < SLOT_DAY_START) return false;
+    if (!start || !isSlotWithinDay(slot.start_time, slot.end_time)) return false;
     return date > today || start > nowTime;
   });
 }
@@ -100,7 +115,7 @@ export function filterBookableSlots<T extends BookableSlotLike>(
 /**
  * Slots shown on a provider's own schedule. Old accounts can still
  * carry legacy 8 AM / Sunday / past-date rows in the database; those
- * never show again (sab slot 9:00 AM se, Sunday/past band — Varun,
+ * never show again (sab slot 9:00 AM-4:00 PM, Sunday/past band — Varun,
  * 29 Dec 2026). Booked or not makes no difference here: a booked
  * legacy session still shows in the clients/session list, just not
  * as a schedule slot. Today's already-passed 9 AM+ slots stay, so
@@ -113,8 +128,7 @@ export function filterVisibleScheduleSlots<
     if (typeof slot.date !== 'string' || !isBookableDate(slot.date, now)) {
       return false;
     }
-    const start = normalizeSessionTime(slot.start_time);
-    return Boolean(start && start >= SLOT_DAY_START);
+    return isSlotWithinDay(slot.start_time, slot.end_time);
   });
 }
 

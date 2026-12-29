@@ -291,8 +291,8 @@ export default function ExpertSchedulePage() {
       Alert.alert('Invalid Date', 'Sunday slots are not available. Choose another day.');
       return;
     }
-    if (startTime < '09:00:00') {
-      Alert.alert('Invalid Time', 'Slots start from 9:00 AM. Choose 9:00 AM or later.');
+    if (startTime < '09:00:00' || endTime > '16:00:00') {
+      Alert.alert('Invalid Time', 'Slots are available from 9:00 AM to 4:00 PM only.');
       return;
     }
 
@@ -854,7 +854,7 @@ export default function ExpertSchedulePage() {
           <View style={styles.infoTextContainer}>
             <Text style={[styles.infoTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Schedule Management</Text>
             <Text style={styles.infoText}>
-              Tap a date to manage its slots. Slots start from 9:00 AM, with no Sunday slots. Default slots are added for the next 30 days; deleted slots stay deleted.
+              Tap a date to manage its slots. Slots run from 9:00 AM to 4:00 PM, with no Sunday slots. Default slots are added for the next 30 days; deleted slots stay deleted.
             </Text>
           </View>
         </View>

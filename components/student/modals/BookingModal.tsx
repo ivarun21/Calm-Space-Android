@@ -151,8 +151,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setBookingError('That time has already passed. Please choose another time.');
       return;
     }
-    if (normalizedTime < '09:00:00') {
-      setBookingError('Slots start from 9:00 AM. Please choose another time.');
+    if (normalizedTime < '09:00:00' || normalizedTime >= '16:00:00') {
+      setBookingError('Slots are available from 9:00 AM to 4:00 PM only.');
       return;
     }
     const reasonCheck = validateText(reason, { label: 'Reason', maxLength: 500, required: false });
@@ -216,13 +216,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       participantPictureIndex: String(e.profile_picture_index ?? ''),
     } } as never);
   };
-  const slotGroups = (['Morning', 'Afternoon', 'Evening'] as const).map((label) => ({
+  const slotGroups = (['Morning', 'Afternoon'] as const).map((label) => ({
     label,
     slots: availableSlots.filter((slot) => {
       const t = normalizeSessionTime(slot?.start_time);
-      if (!t) return false;
+      const end = normalizeSessionTime(slot?.end_time);
+      if (!t || t < '09:00:00' || t >= '16:00:00' || (end && end > '16:00:00')) return false;
       const h = Number(t.split(':')[0]);
-      return label === 'Morning' ? h < 12 : label === 'Afternoon' ? h >= 12 && h < 17 : h >= 17;
+      return label === 'Morning' ? h < 12 : h >= 12;
     }),
   })).filter((g) => g.slots.length > 0);
   const backStep = () => {

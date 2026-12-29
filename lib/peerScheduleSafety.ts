@@ -69,8 +69,10 @@ export function validateCustomSlot(input: CustomSlotInput): string | null {
     return 'This time has already passed. Choose a future time.';
   }
 
-  // Slots subah 9:00 AM se pehle nahi, aur Sunday ko bilkul nahi.
-  if (normalizedStart < '09:00:00') return 'Slots start from 9:00 AM. Choose 9:00 AM or later.';
+  // Slots sirf 9:00 AM-4:00 PM, aur Sunday ko bilkul nahi.
+  if (normalizedStart < '09:00:00' || normalizedEnd > '16:00:00') {
+    return 'Slots are available from 9:00 AM to 4:00 PM only.';
+  }
   if (year && month && day &&
       new Date(year, month - 1, day).getDay() === 0) {
     return 'Sunday slots are not available. Choose another day.';

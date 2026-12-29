@@ -4,7 +4,7 @@ import { logger } from '@/lib/logger';
 import { Profile } from '@/types/Profile';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { mapApiError } from '@/lib/errorHandler';
-import { filterBookableSlots, isBookableDate, normalizeSessionTime } from '@/lib/bookingSlots';
+import { filterBookableSlots, isBookableDate, isSlotWithinDay, normalizeSessionTime } from '@/lib/bookingSlots';
 import { isBookingRpcMissing, resolveSlotOwner } from '@/lib/bookingAttempt';
 import { requestEventPush } from '@/lib/notificationService';
 import { recordAudit } from '@/lib/integrity';
@@ -100,13 +100,13 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
     }
 
     const wantedTime = normalizeSessionTime(params.time);
-    // Pichhli date, Sunday, ya 9 AM se pehle ki booking kabhi nahi —
+    // Pichhli date, Sunday, ya 9 AM-4 PM ke bahar booking kabhi nahi —
     // purani screen se stale date/time aaye to bhi yahi rukegi.
     if (!isBookableDate(params.date)) {
       throw new Error('That date is not available for booking. Please choose another day.');
     }
-    if (!wantedTime || wantedTime < '09:00:00') {
-      throw new Error('Slots start from 9:00 AM. Please choose another time.');
+    if (!wantedTime || wantedTime < '09:00:00' || wantedTime >= '16:00:00') {
+      throw new Error('Slots are available from 9:00 AM to 4:00 PM only.');
     }
     // Book the exact slot the student tapped: two slots can share a
     // start time, so start-time alone can claim the wrong one. The
@@ -116,7 +116,8 @@ export const useStudentBooking = (profile: Profile | null | undefined) => {
       : availableSlots.find(
           (slot) => normalizeSessionTime(slot.start_time) === wantedTime,
         );
-    if (!selectedSlot?.id) {
+    if (!selectedSlot?.id ||
+        !isSlotWithinDay(selectedSlot.start_time, selectedSlot.end_time)) {
       throw new Error('This time is no longer available. Please choose another slot.');
     }
 
