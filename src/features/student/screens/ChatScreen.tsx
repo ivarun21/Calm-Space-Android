@@ -56,7 +56,7 @@ import {
   clearCachedConversation,
 } from '@/lib/chatMessageCache';
 import { resolveChatBodyState } from '@/lib/chatLoadState';
-import { ChatFadeIn, ChatLoading } from '@/components/chat/ChatLoadingSkeleton';
+import { ChatFadeIn } from '@/components/chat/ChatFadeIn';
 import { subscribeOnline, useOnline } from '@/lib/networkStatus';
 import { AutoRetry } from '@/components/AutoRetry';
 import { applySendState, isFailedMessage } from '@/lib/chatSendState';
@@ -1215,7 +1215,6 @@ export default function Chat() {
           scrollEventThrottle={100}
           ListEmptyComponent={
             chatBodyState === 'loading' ? (
-              <ChatLoading />
             ) : chatBodyState === 'error' ? (
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 48 }}>
                 <Text style={{ fontSize: 16, color: '#4B4560', textAlign: 'center' }}>Could not load messages. Check your connection and try again.</Text>
