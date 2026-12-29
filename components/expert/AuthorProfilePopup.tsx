@@ -57,7 +57,7 @@ export function AuthorProfilePopup({
             <Ionicons name="close" size={24} color={Colors.primary} />
           </TouchableOpacity>
 
-          <Image
+          <Image fadeDuration={0}
             source={profilePics[pic ?? 0] ?? profilePics[0]}
             style={styles.avatar}
             accessible={false}

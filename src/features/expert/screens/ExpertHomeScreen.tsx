@@ -9,7 +9,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { profilePics } from '@/constants/ProfilePhotos';
-import { facultyProfilePictureIndex, isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
+import { resolveStableProfilePhoto } from '@/lib/profilePhotoStorage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -94,9 +94,7 @@ export default function ExpertHome() {
   const { data: profile } = useProfile(session?.user.id);
   const entryGatesClear = useEntryGatesClear(session?.user.id);
   const homeReadyForMood = entryGatesClear && !!profile && profile.id === session?.user.id;
-  const selectedProfilePic = isValidProfilePhotoIndex(profile?.profile_picture_index, profilePics.length)
-    ? profile.profile_picture_index
-    : facultyProfilePictureIndex(profile?.course, null, profilePics.length);
+  const selectedProfilePic = resolveStableProfilePhoto(session?.user.id, profile?.profile_picture_index, profile?.course, profilePics.length);
 
   // Expert slots for the next 30 days appear automatically.
   useEffect(() => { void ensureAutoSlots(profile); }, [profile]);
@@ -402,7 +400,7 @@ export default function ExpertHome() {
                 )}
               </TouchableOpacity>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={() => router.push('/expert/expert-setting')}>
-                <Image source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#FEFCFF' }} />
+                <Image fadeDuration={0} source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#FEFCFF' }} />
               </TouchableOpacity>
             </View>
             <Text style={{ color: '#171233', fontSize: 30, fontWeight: '800', marginTop: 8 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{getGreeting()}</Text>

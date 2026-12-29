@@ -120,7 +120,7 @@ export const CommentsModal: React.FC<CommentsModalProps> = ({
                 <View key={comment.id} style={styles.commentItem}>
                   <View style={styles.commentHeader}>
                     {anonymous && (
-                      <Image source={profilePics[comment.author_profile_pic ?? 0] ?? profilePics[0]} style={styles.commentAvatar} accessible={false} />
+                      <Image fadeDuration={0} source={profilePics[comment.author_profile_pic ?? 0] ?? profilePics[0]} style={styles.commentAvatar} accessible={false} />
                     )}
                     <View style={{ flex: 1, minWidth: 0 }}>
                       {anonymous ? (

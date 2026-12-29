@@ -289,7 +289,7 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
         left={view !== 'settings' ? <BackButton onPress={goBack} accessibilityLabel="Go back" /> : undefined}
         right={view === 'settings' ? (
           <TouchableOpacity onPress={() => router.push('/student/student-profile' as never)} accessibilityRole="button" accessibilityLabel="View profile">
-            <Image source={profilePics[visibleProfilePhoto]} style={styles.headerAvatar} />
+            <Image fadeDuration={0} source={profilePics[visibleProfilePhoto]} style={styles.headerAvatar} />
           </TouchableOpacity>
         ) : undefined}
       />
@@ -357,7 +357,7 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
         {view === 'profile' && (<>
           <Animated.View style={{ opacity: fadeAnim, marginBottom: 16 }}>
             <ProfileProgressRing percent={profileCompletionPercent(safeProfile)}>
-              <Image source={profilePics[visibleProfilePhoto]} style={styles.profilePic} />
+              <Image fadeDuration={0} source={profilePics[visibleProfilePhoto]} style={styles.profilePic} />
             </ProfileProgressRing>
           </Animated.View>
           <TouchableOpacity style={styles.editPhotoBtn} onPress={() => setChoosePicModal(true)}
@@ -392,7 +392,7 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
           <TouchableOpacity onPress={() => setChoosePicModal(true)} style={{ alignItems: 'center' }}
             accessibilityRole="button" accessibilityLabel="Change Photo">
             <ProfileProgressRing percent={profileCompletionPercent(safeProfile)} size={120}>
-              <Image source={profilePics[visibleProfilePhoto]} style={styles.editPic} />
+              <Image fadeDuration={0} source={profilePics[visibleProfilePhoto]} style={styles.editPic} />
             </ProfileProgressRing>
           </TouchableOpacity>
           <View style={{ width: '100%', marginTop: 18 }}>

@@ -437,6 +437,7 @@ useEffect(() => {
       // karta hai); blocked nikle to turant bahar + saaf sandesh.
       // Pehle toast is network check ke baad aata tha, isliye
       // login ho jaane par bhi der se dikhta tha.
+      Toast.hide();
       Toast.show({ type: 'success', text1: 'Login successful', position: 'top', visibilityTime: 2000 });
       if (signInData.user?.id) {
         const signedInUserId = signInData.user.id;

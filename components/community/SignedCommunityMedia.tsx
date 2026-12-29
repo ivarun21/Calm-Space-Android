@@ -43,7 +43,7 @@ export function SignedCommunityImage({ uri, style, onError }: {
       contentFit="contain"
       cachePolicy="memory-disk"
       priority="high"
-      transition={120}
+      transition={0}
       accessibilityLabel="Post image"
       onError={() => {
         if (!previewFailed && parseStorageUrl(uri)) setPreviewFailed(true);

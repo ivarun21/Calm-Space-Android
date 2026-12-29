@@ -315,7 +315,7 @@ const SampleMandala = () => {
                 accessibilityState={{ selected: selectedTemplate?.id === template.id }}
               >
                 <View style={styles.templatePreview}>
-                  <Image
+                  <Image fadeDuration={0}
                     source={template.image_url}
                     style={styles.previewCanvas}
                     resizeMode="contain"

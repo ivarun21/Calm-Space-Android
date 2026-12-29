@@ -42,7 +42,7 @@ const CommunityPost = React.memo(({ item, isOwnPost, onDeletePost, onOpenComment
           accessibilityRole="button"
           accessibilityLabel={`View profile of ${item.author_name || 'this user'}`}
         >
-          <Image source={profilePics[item.author_profile_pic ?? 0] ?? profilePics[0]} style={styles.avatar} accessible={false} />
+          <Image fadeDuration={0} source={profilePics[item.author_profile_pic ?? 0] ?? profilePics[0]} style={styles.avatar} accessible={false} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[styles.authorName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{item.author_name || 'User'}</Text>
             <Text style={[styles.time, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>

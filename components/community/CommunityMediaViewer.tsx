@@ -49,7 +49,7 @@ export function CommunityMediaViewer({ uri, type, visible, onClose }: {
           signed ? (
             <GestureDetector gesture={Gesture.Simultaneous(pinch, doubleTap)}>
               <Animated.View style={[styles.full, imageStyle]}>
-                <ExpoImage
+                <ExpoImage transition={0} cachePolicy="memory-disk"
                   source={{ uri: signed }}
                   style={styles.full}
                   contentFit="contain"

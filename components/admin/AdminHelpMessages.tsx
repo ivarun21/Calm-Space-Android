@@ -363,7 +363,7 @@ export function AdminHelpMessages({ adminId }: { adminId: string | null }) {
                       accessibilityLabel={`View details of ${messageObj.sender_name || 'help sender'}`}
                       style={styles.senderPicTouch}
                     >
-                      <Image
+                      <Image fadeDuration={0}
                         source={profilePics[senderPics[messageObj.sender_id] ?? 0] ?? profilePics[0]}
                         style={styles.senderPic}
                         accessible={false}

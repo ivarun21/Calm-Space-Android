@@ -291,7 +291,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   <TouchableOpacity onPress={() => { setSelectedExpert(e); setReason(''); setBookingError(null); setStep('profile'); }}
                     accessibilityRole="button" accessibilityLabel={`View profile of ${e.name || roleLabel}`}>
                     <View style={styles.dirTop}>
-                      <Image source={picFor(e)} style={styles.dirPic} />
+                      <Image fadeDuration={0} source={picFor(e)} style={styles.dirPic} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text style={[styles.dirName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{e.name || roleLabel}</Text>
                         <Text style={[styles.dirRole, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{e.course?.trim() || roleLabel}</Text>
@@ -317,7 +317,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
             {step === 'profile' && selectedExpert && (<>
               <View style={styles.profileHead}>
-                <Image source={picFor(selectedExpert)} style={styles.profilePic} />
+                <Image fadeDuration={0} source={picFor(selectedExpert)} style={styles.profilePic} />
                 <Text style={[styles.profileName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.name || roleLabel}</Text>
                 <Text style={[styles.profileRole, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.course?.trim() || roleLabel}</Text>
               </View>
@@ -361,7 +361,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
             {step === 'booking' && selectedExpert && (<>
               <View style={styles.darkCard}>
-                <Image source={picFor(selectedExpert)} style={styles.darkPic} />
+                <Image fadeDuration={0} source={picFor(selectedExpert)} style={styles.darkPic} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={[styles.darkName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.name || roleLabel}</Text>
                   <Text style={[styles.darkSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.course?.trim() || roleLabel}</Text>
@@ -483,7 +483,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               <View style={styles.summaryCard}>
                 <Text style={[styles.summaryLab, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>SESSION SUMMARY</Text>
                 <View style={styles.dirTop}>
-                  <Image source={picFor(selectedExpert)} style={styles.darkPic} />
+                  <Image fadeDuration={0} source={picFor(selectedExpert)} style={styles.darkPic} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={[styles.darkSub, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{roleLabel}</Text>
                     <Text style={[styles.darkName, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{selectedExpert.name || roleLabel}</Text>

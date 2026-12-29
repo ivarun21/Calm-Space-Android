@@ -21,7 +21,7 @@ export function ChatAvatar({ name, pictureIndex, size = 44, style }: Props) {
   };
   if (index !== null) {
     return (
-      <Image
+      <Image fadeDuration={0}
         source={profilePics[index]}
         style={[styles.photo, frame, style]}
         accessibilityLabel={name ? `${name} profile photo` : 'Profile photo'}

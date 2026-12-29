@@ -174,7 +174,7 @@ export default function ExpertPersonalSettings({ initialView = 'profile' }: { in
           {view === 'profile' && (<>
             <View style={{ alignItems: 'center', marginBottom: 16 }}>
               <ProfileProgressRing percent={profileCompletionPercent(safeProfile)}>
-                <Image source={profilePics[visibleProfilePhoto]} defaultSource={profilePics[0]} style={styles.profilePic} accessibilityLabel="Profile photo" />
+                <Image fadeDuration={0} source={profilePics[visibleProfilePhoto]} defaultSource={profilePics[0]} style={styles.profilePic} accessibilityLabel="Profile photo" />
               </ProfileProgressRing>
             </View>
 
@@ -226,7 +226,7 @@ export default function ExpertPersonalSettings({ initialView = 'profile' }: { in
             <TouchableOpacity onPress={() => setChoosePicModal(true)} style={{ alignItems: 'center' }}
               accessibilityRole="button" accessibilityLabel="Change Photo">
               <ProfileProgressRing percent={profileCompletionPercent(safeProfile)} size={120}>
-                <Image source={profilePics[visibleProfilePhoto]} defaultSource={profilePics[0]} style={styles.editPic} accessibilityLabel="Profile photo" />
+                <Image fadeDuration={0} source={profilePics[visibleProfilePhoto]} defaultSource={profilePics[0]} style={styles.editPic} accessibilityLabel="Profile photo" />
               </ProfileProgressRing>
             </TouchableOpacity>
             <View style={{ width: '100%', marginTop: 18 }}>

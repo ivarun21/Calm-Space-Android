@@ -22,7 +22,7 @@ export const CommunityMediaPreview: React.FC<{
   return (
     <View style={styles.wrap}>
       {media.type === 'image' ? (
-        <Image
+        <Image fadeDuration={0}
           source={{ uri: media.uri }}
           style={styles.image}
           resizeMode="contain"

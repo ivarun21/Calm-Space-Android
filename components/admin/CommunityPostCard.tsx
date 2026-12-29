@@ -53,7 +53,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = React.memo(({
           accessibilityRole="button"
           accessibilityLabel={`View profile of ${post.author_username}`}
         >
-          <Image
+          <Image fadeDuration={0}
             source={profilePics[post.author_profile_pic ?? 0] ?? profilePics[0]}
             style={styles.avatar}
             accessible={false}

@@ -9,7 +9,7 @@ const LOGO = require('../assets/images/splash-logo.png');
 
 export default function SplashLogo({ size = 180 }: { size?: number }) {
   return (
-    <Image
+    <Image fadeDuration={0}
       source={LOGO}
       style={{ width: size, height: (size * 885) / 915 }}
       resizeMode="contain"

@@ -452,7 +452,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
                       <Text style={styles.previewFallbackText}><Ionicons name="image-outline" size={16} color="#4B4560" /> Preview image could not be loaded.</Text>
                     ) : (
                       <>
-                        <Image
+                        <Image fadeDuration={0}
                           source={{ uri: selectedResource.file_url }}
                           style={styles.previewImage}
                           resizeMode="contain"

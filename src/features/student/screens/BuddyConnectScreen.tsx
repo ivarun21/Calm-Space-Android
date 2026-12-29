@@ -670,7 +670,7 @@ export default function BuddyConnect() {
               alignItems: 'center',
               marginBottom: 10,
             }}>
-              <Image
+              <Image fadeDuration={0}
                 source={profilePics[item.author_profile_pic || 0] ?? profilePics[0]}
                 style={{
                   width: 40,
@@ -989,7 +989,7 @@ export default function BuddyConnect() {
                   alignItems: 'center',
                   marginBottom: 10,
                 }}>
-                  <Image
+                  <Image fadeDuration={0}
                     source={profilePics[selectedPostForComments.author_profile_pic || 0] ?? profilePics[0]}
                     style={{
                       width: 30,
@@ -1054,7 +1054,7 @@ export default function BuddyConnect() {
                     alignItems: 'center',
                     marginBottom: 5,
                   }}>
-                    <Image
+                    <Image fadeDuration={0}
                       source={profilePics[item.author_profile_pic || 0] ?? profilePics[0]}
                       style={{
                         width: 25,

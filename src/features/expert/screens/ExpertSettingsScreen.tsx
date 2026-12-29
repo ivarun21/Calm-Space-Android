@@ -21,7 +21,7 @@ import { PasskeySettingsSection } from '@/components/settings/PasskeySettingsSec
 import { AppVersionFooter } from '@/components/settings/AppVersionFooter';
 import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
 import { exportMyData } from '@/lib/dataExport';
-import { isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
+import { resolveStableProfilePhoto } from '@/lib/profilePhotoStorage';
 import { Alert } from '@/lib/appAlert';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -41,8 +41,7 @@ export default function ExpertSetting() {
   const [deleteGateVisible, setDeleteGateVisible] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const safeProfile = profile?.id === currentUserId ? profile : null;
-  const visibleProfilePhoto = safeProfile && isValidProfilePhotoIndex(safeProfile.profile_picture_index, profilePics.length)
-    ? safeProfile.profile_picture_index : 0;
+  const visibleProfilePhoto = resolveStableProfilePhoto(currentUserId, safeProfile?.profile_picture_index, safeProfile?.course, profilePics.length);
 
   // Account deletion (Play compliance): same flow as student settings.
   const performDeleteAccount = async () => {
@@ -132,7 +131,7 @@ export default function ExpertSetting() {
                 <Text style={[styles.logoutTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Personal Settings</Text>
                 <Text style={styles.logoutSubtext}>{safeProfile?.name ? safeProfile.name : 'Profile and account'}</Text>
               </View>
-              <Image
+              <Image fadeDuration={0}
                 source={profilePics[visibleProfilePhoto]}
                 defaultSource={profilePics[0]}
                 style={styles.buttonDp}

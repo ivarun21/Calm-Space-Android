@@ -118,7 +118,7 @@ export default function AdminSetting() {
                 </Text>
               </View>
               {!!adminProfile && (
-                <Image
+                <Image fadeDuration={0}
                   source={profilePics[adminProfile.profile_picture_index ?? 0] ?? profilePics[0]}
                   style={styles.buttonDp}
                   accessibilityLabel="Profile photo"

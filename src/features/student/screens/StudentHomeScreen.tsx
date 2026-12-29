@@ -25,7 +25,7 @@ import { currentMoodSlot, getLocalDateKey, moodSlotForEntryTime } from '@/lib/mo
 import { areEntryGatesClear } from '@/lib/entryGates';
 import { useEntryGatesClear } from '@/hooks/useEntryGatesClear';
 import { profilePics } from '@/constants/ProfilePhotos';
-import { facultyProfilePictureIndex, isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
+import { resolveStableProfilePhoto } from '@/lib/profilePhotoStorage';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
 import { useUnreadMessageCount } from '@/lib/unreadMessages';
 import { useCommunityBadge } from '@/lib/useCommunityBadge';
@@ -152,9 +152,7 @@ export default function StudentHome() {
 
   // Top-right gola: user's chosen nayi profile pic (pic1-20);
   // faculty wali default jab tak chosen nahi hai.
-  const selectedProfilePic = isValidProfilePhotoIndex(profile?.profile_picture_index, profilePics.length)
-    ? profile.profile_picture_index
-    : facultyProfilePictureIndex(profile?.course, null, profilePics.length);
+  const selectedProfilePic = resolveStableProfilePhoto(session?.user.id, profile?.profile_picture_index, profile?.course, profilePics.length);
 
   // Bura mood select hote hi ek chhota suggestion, ek-tap raste ke
   // saath: breathing, peer se connect, ya journal. Ek baar me ek hi.
@@ -241,7 +239,7 @@ export default function StudentHome() {
                 <Text style={{ color: C.sub, fontSize: 14, fontWeight: '600', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>{todayLabel()}</Text>
               </View>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={() => router.push(settingsRoute as never)}>
-                <Image source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#FFFFFF' }} />
+                <Image fadeDuration={0} source={profilePics[selectedProfilePic] ?? profilePics[0]} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#FFFFFF' }} />
               </TouchableOpacity>
             </View>
             {streak >= 2 && (

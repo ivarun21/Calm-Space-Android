@@ -75,7 +75,7 @@ export function ProfilePhotoChooser({ visible, selectedIndex, onSelect, onClose 
                         selectedIndex === index && styles.selectedPicCircle,
                       ]}
                     >
-                      <Image
+                      <Image fadeDuration={0}
                         source={profilePics[index]}
                         style={styles.picImage}
                         resizeMode="cover"

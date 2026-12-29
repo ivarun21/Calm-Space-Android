@@ -57,7 +57,7 @@ export default function AdminPersonalSettings() {
             {!!adminProfile && (
               <View style={{ alignItems: 'center', marginVertical: 16 }}>
                 <ProfileProgressRing percent={profileCompletionPercent(adminProfile)}>
-                  <Image
+                  <Image fadeDuration={0}
                     source={profilePics[adminProfile.profile_picture_index ?? 0] ?? profilePics[0]}
                     style={{ width: '100%', height: '100%', borderRadius: 65 }}
                     accessibilityLabel="Profile photo"

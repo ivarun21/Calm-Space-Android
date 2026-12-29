@@ -122,16 +122,16 @@ export function isLogoutInFlight(): boolean {
   return logoutInFlight !== null;
 }
 
-export function signOutCurrentSession(): Promise<SessionLogoutResult> {
+export function signOutCurrentSession(onSignedOut?: () => void): Promise<SessionLogoutResult> {
   if (logoutInFlight) return logoutInFlight;
-  const work = signOutCurrentSessionInner().finally(() => {
+  const work = signOutCurrentSessionInner(onSignedOut).finally(() => {
     if (logoutInFlight === work) logoutInFlight = null;
   });
   logoutInFlight = work;
   return work;
 }
 
-async function signOutCurrentSessionInner(): Promise<SessionLogoutResult> {
+async function signOutCurrentSessionInner(onSignedOut?: () => void): Promise<SessionLogoutResult> {
   let userId: string | null = null;
   let pushTokenRemoved = false;
   let signedOut = false;
@@ -157,10 +157,10 @@ async function signOutCurrentSessionInner(): Promise<SessionLogoutResult> {
     if (userId) {
       beginPushLogout(userId);
       await withNetworkTimeout(
-        waitForPushRegistration(userId), 1_500, 'Push cleanup',
+        waitForPushRegistration(userId), 500, 'Push cleanup',
       ).catch(() => undefined);
       pushTokenRemoved = await withNetworkTimeout(
-        revokeCurrentDevicePushToken(userId), 4_000, 'Push cleanup',
+        revokeCurrentDevicePushToken(userId), 1_500, 'Push cleanup',
       ).catch(() => false);
 
       // Account beech mein badal gaya ho to naye account ko
@@ -190,6 +190,8 @@ async function signOutCurrentSessionInner(): Promise<SessionLogoutResult> {
     );
     if (signOutError) throw new Error('Sign-out could not be confirmed');
     signedOut = true;
+    // UI ko turant batao: toast/navigation safai ka wait nahi karega.
+    try { onSignedOut?.(); } catch { /* toast fail ho to bhi safai chalegi */ }
 
     // Logout pakka: ab is account ka saara local data saaf —
     // chat/screen cache, journal, gratitude, settings prefs,

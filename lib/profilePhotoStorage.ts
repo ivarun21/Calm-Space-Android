@@ -117,3 +117,42 @@ export function facultyProfilePictureIndex(
   const index = female ? base + PROFILE_PICTURES_PER_GENDER : base;
   return index < count ? index : base;
 }
+
+// DP flicker fix (Varun, 29 Dec 2026): profile load hone se pehle
+// faculty fallback har render par random gender chun raha tha, isliye
+// upar wali DP login ke baad flicker karti thi. Ab fallback user id
+// se pakka (deterministic) hai aur asal index ek baar mil jaaye to
+// wahi yaad rehta hai — photo kabhi idhar-udhar nahi badlegi.
+const lastKnownProfilePhoto = new Map<string, number>();
+
+export function rememberProfilePhotoIndex(userId: string | null | undefined, index: unknown): void {
+  if (userId && isValidProfilePhotoIndex(index, PROFILE_PICTURE_COUNT)) {
+    lastKnownProfilePhoto.set(userId, index);
+  }
+}
+
+export function stableProfilePictureIndex(
+  userId: string | null | undefined,
+  course?: string | null,
+  count: number = PROFILE_PICTURE_COUNT,
+): number {
+  const remembered = userId ? lastKnownProfilePhoto.get(userId) : undefined;
+  if (remembered !== undefined && remembered < count) return remembered;
+  let hash = 0;
+  const seed = userId ?? course ?? 'calm';
+  for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  return facultyProfilePictureIndex(course, hash % 2 === 0 ? 'male' : 'female', count);
+}
+
+export function resolveStableProfilePhoto(
+  userId: string | null | undefined,
+  profileIndex: unknown,
+  course?: string | null,
+  count: number = PROFILE_PICTURE_COUNT,
+): number {
+  if (isValidProfilePhotoIndex(profileIndex, count)) {
+    rememberProfilePhotoIndex(userId, profileIndex);
+    return profileIndex;
+  }
+  return stableProfilePictureIndex(userId, course, count);
+}

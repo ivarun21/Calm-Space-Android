@@ -10,22 +10,33 @@ export const handleLogout = async () => {
   if (logoutRunning) return;
   logoutRunning = true;
   try {
-    await signOutCurrentSession();
-    logger.info("User logged out");
-    router.replace("/");
-    Toast.show({
-      type: 'success',
-      text1: 'Log out successful',
-      position: 'bottom',
-      visibilityTime: 2500,
-    });
+    // Toast/navigation sign-out pakka hote hi turant (Varun,
+    // 29 Dec 2026): pehle saari safai ke baad aata tha, isliye
+    // kabhi aata hi nahi tha, kabhi flicker/late lagta tha.
+    // Safai peeche chalti rehti hai.
+    let announced = false;
+    const announce = () => {
+      if (announced) return;
+      announced = true;
+      logger.info("User logged out");
+      router.replace("/");
+      Toast.hide();
+      Toast.show({
+        type: 'success',
+        text1: 'Log out successful',
+        position: 'top',
+        visibilityTime: 2000,
+      });
+    };
+    await signOutCurrentSession(announce);
+    announce();
   } catch {
     // Do not navigate to login if the authenticated session is still active.
     logger.warn('Logout failed');
     Toast.show({
       type: 'error',
       text1: 'Could not log out. Please try again.',
-      position: 'bottom',
+      position: 'top',
       visibilityTime: 2000
     });
   } finally {
