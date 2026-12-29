@@ -670,6 +670,7 @@ export default function ConsultationPage() {
             <View style={styles.messagesArea}>
                 {visibleConversations.length === 0 ? (
                     inboxBodyState === 'loading' ? (
+                    null
                     ) : (
                         <View style={styles.emptyContainer}>
                             {loadError && !isSearchMode ? (
