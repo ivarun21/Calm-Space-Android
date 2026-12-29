@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Modal, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
@@ -86,6 +86,8 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
   const [exportFrom, setExportFrom] = useState('');
   const [exportTo, setExportTo] = useState('');
   const [exporting, setExporting] = useState(false);
+  // Chhoti screen: Who/Date/Status alag popup mein (Varun, 29 Dec 2026).
+  const [exportPicker, setExportPicker] = useState<'scope' | 'date' | 'status' | null>(null);
   const [bookingsExpanded, setBookingsExpanded] = useState(false);
   const [refreshing, setRefreshing] = useState(true);
   // SOS may only say "all clear" after a fresh successful check
@@ -263,7 +265,6 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
   const exportNames = exportBookings && (exportScope === 'oneExpert' || exportScope === 'onePeer')
     ? exportNameOptions(exportBookings, exportScope === 'onePeer' ? 'peer' : 'expert')
         .filter((o) => o.name.toLowerCase().includes(exportName.trim().toLowerCase()))
-        .slice(0, 6)
     : [];
 
   const downloadExcel = async () => {
@@ -383,6 +384,60 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
   const selectedFilterLabel = filterOptions.find(
     (option) => option.value === statusFilter)?.label ?? 'All';
 
+  // Export compact UI: teen chhote selector, click par alag popup.
+  const exportScopeOptions: [ExportScope, string][] = [
+    ['all', 'All bookings'], ['experts', 'All Experts'],
+    ['peers', 'All Peers'], ['oneExpert', 'One Expert'],
+    ['onePeer', 'One Peer'],
+  ];
+  const exportRangeOptions: [string, string][] = [
+    ['all', 'All time'], ['today', 'Today'], ['7d', 'Last 7 days'],
+    ['30d', 'Last 30 days'], ['month', 'This month'], ['custom', 'Custom'],
+  ];
+  const exportScopeLabel = exportScopeOptions.find(
+    ([value]) => value === exportScope)?.[1] ?? 'All bookings';
+  const exportRangeLabel = exportRange === 'custom' && (exportFrom || exportTo)
+    ? `Custom ${exportFrom || '...'} to ${exportTo || '...'}`
+    : exportRangeOptions.find(([value]) => value === exportRange)?.[1] ?? 'All time';
+  const exportStatusLabel = filterOptions.find(
+    (option) => option.value === exportStatus)?.label ?? 'All';
+  const closeExport = () => { setExportPicker(null); setShowExport(false); };
+  const exportSelector = (
+    label: string, value: string,
+    icon: 'people-outline' | 'calendar-outline' | 'checkmark-circle-outline',
+    picker: 'scope' | 'date' | 'status',
+  ) => (
+    <TouchableOpacity activeOpacity={0.85} style={styles.exportSelector}
+      onPress={() => setExportPicker(picker)}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value}. Tap to change`}>
+      <Ionicons name={icon} size={19} color="#5B4BC4" />
+      <View style={styles.exportSelectorText}>
+        <Text style={styles.exportSelectorLabel}>{label}</Text>
+        <Text style={styles.exportSelectorValue} numberOfLines={1}
+          adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
+          {value}
+        </Text>
+      </View>
+      <Ionicons name="chevron-down" size={17} color="#5B4BC4" />
+    </TouchableOpacity>
+  );
+  const exportPickerOption = (
+    key: string, label: string, selected: boolean, onPress: () => void,
+  ) => (
+    <TouchableOpacity key={key} activeOpacity={0.85}
+      style={[styles.filterMenuOption, selected && styles.filterMenuOptionActive]}
+      onPress={onPress} accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={label}>
+      <Text style={[styles.filterMenuOptionText,
+        selected && styles.filterMenuOptionTextActive]}
+        numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}
+        maxFontSizeMultiplier={1.15}>{label}</Text>
+      {selected && <Ionicons name="checkmark" size={20} color="#5B4BC4" />}
+    </TouchableOpacity>
+  );
+
   const bookingsSection = (
     <>
       <View style={[styles.headerRow, { marginTop: 20, marginBottom: 14 }]}>
@@ -424,101 +479,78 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
         accessibilityLabel="Search bookings"
       />
 
-      {/* Export sheet: kiska data, kab se kab tak, status — Excel download */}
+      {/* Export sheet chhoti: Who/Date/Status popup, naam list scroll,
+          Download Excel neeche fixed — kabhi move nahi hoga. */}
       <Modal statusBarTranslucent navigationBarTranslucent
         visible={showExport}
         animationType="fade"
         transparent={true}
-        onRequestClose={() => setShowExport(false)}
+        onRequestClose={() => (exportPicker ? setExportPicker(null) : closeExport())}
       >
         <View style={styles.filterMenuOverlay}>
           <TouchableOpacity style={styles.filterMenuBackdrop} activeOpacity={1}
-            onPress={() => setShowExport(false)}
+            onPress={closeExport}
             accessibilityRole="button" accessibilityLabel="Close export" />
           <View style={[styles.filterMenuCard, styles.exportCard]}>
-            <Text style={styles.filterMenuTitle}>Export bookings</Text>
-            <Text style={styles.exportLabel}>Whose bookings?</Text>
-            <View style={styles.chipRow}>
-              {([
-                ['all', 'All bookings'], ['experts', 'All Experts'],
-                ['peers', 'All Peers'], ['oneExpert', 'One Expert'],
-                ['onePeer', 'One Peer'],
-              ] as [ExportScope, string][]).map(([value, label]) => (
-                <TouchableOpacity key={value} activeOpacity={0.85}
-                  style={[styles.chip, exportScope === value && styles.chipActive]}
-                  onPress={() => { setExportScope(value); setExportName(''); }}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: exportScope === value }}>
-                  <Text style={[styles.chipText, exportScope === value && styles.chipTextActive]}>{label}</Text>
-                </TouchableOpacity>
-              ))}
+            <View style={styles.exportTitleRow}>
+              <Text style={[styles.filterMenuTitle, styles.exportTitle]}>Export bookings</Text>
+              <TouchableOpacity activeOpacity={0.85} style={styles.exportClose}
+                onPress={closeExport} accessibilityRole="button"
+                accessibilityLabel="Close export">
+                <Ionicons name="close" size={20} color="#171233" />
+              </TouchableOpacity>
             </View>
-            {(exportScope === 'oneExpert' || exportScope === 'onePeer') && (
+            {exportSelector('Whose bookings?', exportScopeLabel,
+              'people-outline', 'scope')}
+            {(exportScope === 'oneExpert' || exportScope === 'onePeer') ? (
               <>
                 <TextInput
                   value={exportName}
                   onChangeText={setExportName}
                   placeholder={exportScope === 'onePeer' ? 'Search peer name...' : 'Search expert name...'}
                   placeholderTextColor="#6E6A85"
-                  style={styles.search}
+                  style={[styles.search, styles.exportSearch]}
                   maxLength={INPUT_LIMITS.search}
                   accessibilityLabel="Search expert or peer name for export"
                 />
-                {exportNames.map((option) => (
-                  <TouchableOpacity key={option.name} activeOpacity={0.85}
-                    style={styles.exportNameRow}
-                    onPress={() => setExportName(option.name)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Export bookings of ${option.name}`}>
-                    <Text style={styles.exportNameText}>{option.name}</Text>
-                    <Text style={styles.note}>{option.count} bookings</Text>
-                  </TouchableOpacity>
-                ))}
+                <ScrollView style={styles.exportNameScroll}
+                  contentContainerStyle={styles.exportNameList}
+                  nestedScrollEnabled keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}>
+                  {exportNames.map((option) => (
+                    <TouchableOpacity key={option.name} activeOpacity={0.85}
+                      style={[styles.exportNameRow,
+                        exportName === option.name && styles.exportNameRowActive]}
+                      onPress={() => setExportName(option.name)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: exportName === option.name }}
+                      accessibilityLabel={`Export bookings of ${option.name}`}>
+                      <Text style={styles.exportNameText} numberOfLines={1}
+                        adjustsFontSizeToFit minimumFontScale={0.55}
+                        maxFontSizeMultiplier={1.15}>{option.name}</Text>
+                      <Text style={styles.note}>{option.count} bookings</Text>
+                      {exportName === option.name
+                        && <Ionicons name="checkmark" size={18} color="#5B4BC4" />}
+                    </TouchableOpacity>
+                  ))}
+                  {exportBookings && exportNames.length === 0 && (
+                    <Text style={styles.note}>No name found. Search again.</Text>
+                  )}
+                </ScrollView>
               </>
+            ) : (
+              <View style={styles.exportSpacer} />
             )}
-            <Text style={styles.exportLabel}>Date</Text>
-            <View style={styles.chipRow}>
-              {[['all', 'All time'], ['today', 'Today'], ['7d', 'Last 7 days'],
-                ['30d', 'Last 30 days'], ['month', 'This month'],
-                ['custom', 'Custom']].map(([value, label]) => (
-                <TouchableOpacity key={value} activeOpacity={0.85}
-                  style={[styles.chip, exportRange === value && styles.chipActive]}
-                  onPress={() => setExportRange(value)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: exportRange === value }}>
-                  <Text style={[styles.chipText, exportRange === value && styles.chipTextActive]}>{label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            {exportRange === 'custom' && (
-              <View style={styles.dateRow}>
-                <TextInput value={exportFrom} onChangeText={setExportFrom}
-                  placeholder="From YYYY-MM-DD" placeholderTextColor="#6E6A85"
-                  style={[styles.search, styles.dateInput]} maxLength={10}
-                  accessibilityLabel="Export from date" />
-                <TextInput value={exportTo} onChangeText={setExportTo}
-                  placeholder="To YYYY-MM-DD" placeholderTextColor="#6E6A85"
-                  style={[styles.search, styles.dateInput]} maxLength={10}
-                  accessibilityLabel="Export to date" />
-              </View>
-            )}
-            <Text style={styles.exportLabel}>Status</Text>
-            <View style={styles.chipRow}>
-              {filterOptions.map((option) => (
-                <TouchableOpacity key={option.value} activeOpacity={0.85}
-                  style={[styles.chip, exportStatus === option.value && styles.chipActive]}
-                  onPress={() => setExportStatus(option.value)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: exportStatus === option.value }}>
-                  <Text style={[styles.chipText, exportStatus === option.value && styles.chipTextActive]}>{option.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <Text style={styles.note}>
+            {exportSelector('Date', exportRangeLabel, 'calendar-outline', 'date')}
+            {exportSelector('Status', exportStatusLabel,
+              'checkmark-circle-outline', 'status')}
+            <Text style={[styles.note, styles.exportCount]} numberOfLines={1}
+              adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
               {exportBookings
-                ? `${exportRows.length} bookings will download in Excel, with a summary of who did how many bookings and with which students.`
+                ? `${exportRows.length} bookings will download in Excel.`
                 : 'Loading bookings...'}
             </Text>
+            {/* Fixed footer: list kitni bhi lambi ho, button yahin rahega. */}
             <TouchableOpacity activeOpacity={0.85}
               style={[styles.downloadBtn, exporting && { opacity: 0.5 }]}
               disabled={exporting}
@@ -529,6 +561,58 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
               <Text style={styles.downloadText}>{exporting ? 'Preparing...' : 'Download Excel'}</Text>
             </TouchableOpacity>
           </View>
+
+          {/* Who / Date / Status ka alag chhota popup */}
+          {exportPicker && (
+            <View style={styles.exportPickerOverlay}>
+              <TouchableOpacity style={styles.filterMenuBackdrop} activeOpacity={1}
+                onPress={() => setExportPicker(null)}
+                accessibilityRole="button" accessibilityLabel="Close choice" />
+              <View style={styles.filterMenuCard}>
+                <Text style={styles.filterMenuTitle}>
+                  {exportPicker === 'scope' ? 'Whose bookings?'
+                    : exportPicker === 'date' ? 'Date' : 'Status'}
+                </Text>
+                <ScrollView style={styles.exportPickerScroll}
+                  contentContainerStyle={styles.exportPickerList}
+                  nestedScrollEnabled showsVerticalScrollIndicator={false}>
+                  {exportPicker === 'scope' && exportScopeOptions.map(([value, label]) =>
+                    exportPickerOption(value, label, exportScope === value, () => {
+                      setExportScope(value); setExportName(''); setExportPicker(null);
+                    }))}
+                  {exportPicker === 'date' && exportRangeOptions.map(([value, label]) =>
+                    exportPickerOption(value, label, exportRange === value, () => {
+                      setExportRange(value);
+                      if (value !== 'custom') setExportPicker(null);
+                    }))}
+                  {exportPicker === 'status' && filterOptions.map((option) =>
+                    exportPickerOption(option.value, option.label,
+                      exportStatus === option.value, () => {
+                        setExportStatus(option.value); setExportPicker(null);
+                      }))}
+                </ScrollView>
+                {exportPicker === 'date' && exportRange === 'custom' && (
+                  <>
+                    <View style={styles.dateRow}>
+                      <TextInput value={exportFrom} onChangeText={setExportFrom}
+                        placeholder="From YYYY-MM-DD" placeholderTextColor="#6E6A85"
+                        style={[styles.search, styles.dateInput]} maxLength={10}
+                        accessibilityLabel="Export from date" />
+                      <TextInput value={exportTo} onChangeText={setExportTo}
+                        placeholder="To YYYY-MM-DD" placeholderTextColor="#6E6A85"
+                        style={[styles.search, styles.dateInput]} maxLength={10}
+                        accessibilityLabel="Export to date" />
+                    </View>
+                    <TouchableOpacity activeOpacity={0.85} style={styles.downloadBtn}
+                      onPress={() => setExportPicker(null)}
+                      accessibilityRole="button" accessibilityLabel="Done choosing date">
+                      <Text style={styles.downloadText}>Done</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              </View>
+            </View>
+          )}
         </View>
       </Modal>
 
@@ -790,29 +874,49 @@ const styles = StyleSheet.create({
     backgroundColor: '#5B4BC4', flexShrink: 0,
   },
   exportButtonText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
-  exportCard: { maxHeight: '92%' },
-  exportLabel: { fontSize: 14, fontWeight: '700', color: '#171233', marginTop: 6 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    minHeight: 40, justifyContent: 'center', paddingHorizontal: 13,
-    borderRadius: 20, backgroundColor: '#F7F0FE', borderWidth: 1,
-    borderColor: '#D9CFF5',
-  },
-  chipActive: { backgroundColor: '#5B4BC4', borderColor: '#5B4BC4' },
-  chipText: { fontSize: 13, fontWeight: '600', color: '#171233' },
-  chipTextActive: { color: '#FFFFFF', fontWeight: '700' },
-  exportNameRow: {
+  exportCard: { height: '82%', maxHeight: 640, padding: 16 },
+  exportTitleRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+  },
+  exportTitle: { marginBottom: 0, flexShrink: 1 },
+  exportClose: {
+    width: 38, height: 38, borderRadius: 19, alignItems: 'center',
+    justifyContent: 'center', backgroundColor: '#F7F0FE',
+    borderWidth: 1, borderColor: '#D9CFF5',
+  },
+  exportSelector: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54,
+    paddingHorizontal: 14, borderRadius: 18, backgroundColor: '#F7F0FE',
+    borderWidth: 1, borderColor: '#D9CFF5',
+  },
+  exportSelectorText: { flex: 1, minWidth: 0 },
+  exportSelectorLabel: { fontSize: 11, fontWeight: '700', color: '#5B4BC4' },
+  exportSelectorValue: { fontSize: 15, fontWeight: '700', color: '#171233' },
+  exportSearch: { minHeight: 48, marginBottom: 0, paddingHorizontal: 16 },
+  exportNameScroll: { flex: 1, minHeight: 72 },
+  exportNameList: { gap: 8, paddingVertical: 2 },
+  exportSpacer: { flex: 1, minHeight: 12 },
+  exportNameRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
     minHeight: 44, paddingHorizontal: 14, borderRadius: 16,
     backgroundColor: '#F7F0FE', borderWidth: 1, borderColor: '#D9CFF5',
   },
-  exportNameText: { fontSize: 15, fontWeight: '600', color: '#171233', flexShrink: 1 },
+  exportNameRowActive: { backgroundColor: '#EFE9FB', borderColor: '#5B4BC4' },
+  exportNameText: { fontSize: 15, fontWeight: '600', color: '#171233', flex: 1, minWidth: 0 },
+  exportCount: { marginTop: 0 },
+  exportPickerOverlay: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28,
+    backgroundColor: 'rgba(23, 18, 51, 0.18)',
+  },
+  exportPickerScroll: { maxHeight: 360 },
+  exportPickerList: { gap: 8, paddingVertical: 2 },
   dateRow: { flexDirection: 'row', gap: 8 },
   dateInput: { flex: 1, marginBottom: 0, paddingHorizontal: 14, fontSize: 14 },
   downloadBtn: {
     minHeight: 52, flexDirection: 'row', gap: 8, justifyContent: 'center',
     alignItems: 'center', borderRadius: 26, backgroundColor: '#5B4BC4',
-    marginTop: 8,
+    flexShrink: 0,
   },
   downloadText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
   note: { fontSize: 14, color: '#4B4560', marginTop: 4 },

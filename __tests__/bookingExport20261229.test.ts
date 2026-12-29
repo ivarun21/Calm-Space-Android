@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { normalizeAdminBooking } from '../lib/adminOverview';
 import {
   buildBookingExcel, exportNameOptions, filterBookingsForExport,
@@ -42,5 +44,27 @@ describe('booking export', () => {
     expect(excel).toContain('ss:Name="Summary"');
     expect(excel).toContain('ss:Name="Bookings"');
     expect(excel).toContain('Dr Meena');
+  });
+});
+
+describe('booking export compact UI', () => {
+  const source = readFileSync(
+    join(__dirname, '..', 'components', 'admin', 'AdminOverview.tsx'), 'utf8');
+
+  it('who date status alag popup mein, chhoti screen par', () => {
+    expect(source).toContain("useState<'scope' | 'date' | 'status' | null>(null)");
+    expect(source).toContain('exportPickerOverlay');
+    expect(source).toContain("['all', 'All bookings'], ['experts', 'All Experts']");
+    expect(source).toContain("['all', 'All time'], ['today', 'Today'], ['7d', 'Last 7 days']");
+    expect(source).toContain("'30d', 'Last 30 days'");
+    expect(source).not.toContain('styles.chipRow');
+  });
+
+  it('naam list scroll, download button fixed footer', () => {
+    expect(source).toContain('styles.exportNameScroll');
+    expect(source).not.toContain('.slice(0, 6)');
+    expect(source).toContain('Fixed footer: list kitni bhi lambi ho');
+    expect(source).toMatch(/downloadBtn: \{[^}]*flexShrink: 0/);
+    expect(source).toMatch(/exportCard: \{ height: '82%'/);
   });
 });
