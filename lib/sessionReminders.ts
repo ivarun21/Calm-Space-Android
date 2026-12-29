@@ -101,6 +101,10 @@ const reminderMapKey = (userId: string) => `session_reminders.v1.${userId}`;
 interface StoredReminder {
   id: string;
   fireAt: string;
+  // Kis channel par schedule hua tha. Purana 'bookings'
+  // channel icon par dot laata tha; channel na mile ya purana
+  // ho to reminder naye bina-badge channel par dobara banta hai.
+  channelId?: string;
 }
 
 async function readStoredMap(userId: string): Promise<Record<string, StoredReminder>> {
@@ -113,7 +117,13 @@ async function readStoredMap(userId: string): Promise<Record<string, StoredRemin
     for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
       const entry = value as Partial<StoredReminder> | null;
       if (entry && typeof entry.id === 'string' && typeof entry.fireAt === 'string') {
-        map[key] = { id: entry.id, fireAt: entry.fireAt };
+        map[key] = {
+          id: entry.id,
+          fireAt: entry.fireAt,
+          channelId: typeof entry.channelId === 'string'
+            ? entry.channelId
+            : undefined,
+        };
       }
     }
     return map;
@@ -157,11 +167,13 @@ export async function syncSessionReminders(userId: string): Promise<void> {
     const next: Record<string, StoredReminder> = {};
 
     if (Platform.OS === 'android' && planned.length > 0) {
-      await Notifications.setNotificationChannelAsync('bookings', {
+      await Notifications.setNotificationChannelAsync('bookings_v2', {
         name: 'Sessions',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
         lightColor: '#7452C2',
+        // Session reminder icon badge nahi badhayega.
+        showBadge: false,
       });
     }
 
@@ -169,7 +181,12 @@ export async function syncSessionReminders(userId: string): Promise<void> {
       const existing = stored[reminder.bookingId];
       // A "soon" reminder's fire time moves on every sync; keep the
       // already-scheduled one instead of cancelling and re-adding.
-      if (existing && (reminder.soon || existing.fireAt === reminder.fireAt.toISOString())) {
+      // Lekin purane badge wale channel par laga reminder rakho
+      // mat; woh naye bina-badge channel par dobara banega.
+      const onBadgeFreeChannel = Platform.OS !== 'android' ||
+        existing?.channelId === 'bookings_v2';
+      if (existing && onBadgeFreeChannel &&
+          (reminder.soon || existing.fireAt === reminder.fireAt.toISOString())) {
         next[reminder.bookingId] = existing;
         continue;
       }
@@ -186,14 +203,20 @@ export async function syncSessionReminders(userId: string): Promise<void> {
             : 'Your session starts in about an hour.',
           data: { type: 'booking', bookingId: reminder.bookingId },
           sound: true,
+          // Session reminder icon badge nahi badhayega.
+          badge: 0,
         },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: reminder.fireAt,
-          channelId: 'bookings',
+          channelId: 'bookings_v2',
         },
       });
-      next[reminder.bookingId] = { id, fireAt: reminder.fireAt.toISOString() };
+      next[reminder.bookingId] = {
+        id,
+        fireAt: reminder.fireAt.toISOString(),
+        channelId: 'bookings_v2',
+      };
     }
 
     // Cancel reminders whose booking vanished, moved out of the
@@ -211,3 +234,4 @@ export async function syncSessionReminders(userId: string): Promise<void> {
     logger.warn('Session reminders could not be synced');
   }
 }
+

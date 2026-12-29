@@ -136,7 +136,7 @@ describe('push token registration', () => {
     expect(schedule).toHaveBeenCalledTimes(6);
     for (const hour of [8, 11, 14, 16, 18, 20]) {
       expect(schedule).toHaveBeenCalledWith(expect.objectContaining({
-        trigger: expect.objectContaining({ hour, minute: 0, channelId: 'reminders' }),
+        trigger: expect.objectContaining({ hour, minute: 0, channelId: 'reminders_v2' }),
       }));
     }
     expect(storageSet).toHaveBeenCalledWith(
@@ -176,3 +176,4 @@ describe('push token registration', () => {
     expect(storageRemove).not.toHaveBeenCalled();
   });
 });
+

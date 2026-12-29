@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 import {
@@ -10,6 +10,7 @@ import type { Notification } from '@/types/Notification';
 import { Alert } from '@/lib/appAlert';
 import { FIELD_LIMITS, validateAnnouncement } from '@/lib/validation';
 import { AutoRetry } from '@/components/AutoRetry';
+import { markAnnouncementsSeen } from '@/lib/announcementBadge';
 
 /** All announcements: any expert/admin may edit or delete any of them.
  * Every change is recorded in the admin activity log. */
@@ -27,6 +28,14 @@ export function AnnouncementManager({ expertId, inSheet = false }: { expertId?: 
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const busy = updating || deleting;
+
+  // Sheet khuli matlab announcement dikh gayi: seen mark karo
+  // taaki app icon badge se announcement wala number hat jaaye.
+  useEffect(() => {
+    if (expertId && !isLoading && !isError) {
+      void markAnnouncementsSeen(expertId);
+    }
+  }, [expertId, isLoading, isError, data]);
 
   if (!expertId) return null;
 
@@ -206,3 +215,4 @@ const styles = StyleSheet.create({
   editText: { color: '#5B4BC4', fontWeight: 'bold' },
   deleteText: { color: '#BC3232', fontWeight: 'bold' },
 });
+

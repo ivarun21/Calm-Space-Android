@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
+import { setAppBadgePart } from '@/lib/appBadge';
 
 // Community tab ke upar red badge: jitni nayi post aayi hain,
 // utna number. Community kholte hi number saaf ho jata hai, phir
@@ -31,6 +32,8 @@ export function isCommunityOpen(userId: string | null | undefined): boolean {
 
 export async function markCommunitySeen(userId: string | null | undefined) {
   if (!userId) return;
+  // Community khul gayi: icon badge se community wala hissa saaf.
+  setAppBadgePart('community', 0, userId);
   try {
     await AsyncStorage.setItem(seenKey(userId), new Date().toISOString());
   } catch {
@@ -81,6 +84,8 @@ export function useCommunityBadge(userId: string | null | undefined) {
       // badge nahi badhega.
       if (!error && !stale() && !isCommunityOpen(owner)) {
         setEntry({ userId: owner, count: rows ?? 0 });
+        // Icon badge ka community wala hissa bhi yahi ginti hai.
+        setAppBadgePart('community', rows ?? 0, owner);
       }
     } catch {
       // Net band ho to purana number hi rehne do.
@@ -96,6 +101,11 @@ export function useCommunityBadge(userId: string | null | undefined) {
         .on(
           'postgres_changes',
           { event: 'INSERT', schema: 'public', table: 'community_post' },
+          () => { void recount(); },
+        )
+        .on(
+          'postgres_changes',
+          { event: 'DELETE', schema: 'public', table: 'community_post' },
           () => { void recount(); },
         ),
       (channel) => supabase.removeChannel(channel),
@@ -119,3 +129,4 @@ export function useCommunityBadge(userId: string | null | undefined) {
 
   return { communityBadge: count, markCommunitySeen: markSeen };
 }
+

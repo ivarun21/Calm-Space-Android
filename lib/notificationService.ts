@@ -6,6 +6,10 @@ import { classifyMessagePushResponse, isSupportedEventPushRequest, isSupportedMe
 import type { EventPushType , PushRequestStatus } from './pushRequestSafety';
 import { shouldSuppressMessageNotification } from './notificationNavigation';
 import { pushStatusReason } from './pushStatusReason';
+import {
+  isBadgeNotificationType,
+  NOTIFICATION_CHANNELS,
+} from './badgeTypes';
 
 // Check if running in Expo Go
 const isExpoGo = Constants.appOwnership === 'expo' || Constants.executionEnvironment === 'storeClient';
@@ -60,7 +64,10 @@ if (!isExpoGo) {
       return {
         shouldShowAlert: true,
         shouldPlaySound: true,
-        shouldSetBadge: true,
+        // Icon badge sirf announcement / message / community
+        // post par. Mood, motivational, session, help, SOS,
+        // report, naya user, general — in par badge nahi.
+        shouldSetBadge: isBadgeNotificationType(data?.type),
         shouldShowBanner: true,
         shouldShowList: true,
       };
@@ -205,24 +212,27 @@ async function registerPushToken(userId: string): Promise<string | null> {
     // Keep the channel configuration consistent with our default push channel.
     // Configure notification channel for Android
     if (Platform.OS === 'android') {
-      for (const [channelId, name] of [
-        ['default', 'General'],
-        ['messages', 'Messages'],
-        ['announcements', 'Announcements'],
-        ['community', 'Community'],
-        ['bookings', 'Sessions'],
-        ['reminders', 'Reminders'],
-        ['admin', 'Admin alerts'],
-        ['sos', 'SOS alerts'],
-        ['motivational', 'Motivational quotes'],
-      ] as const) {
-        await Notifications.setNotificationChannelAsync(channelId, {
-          name,
+      // Icon dot/number sirf messages/announcements/community
+      // channel par (showBadge true); baaki sab par false.
+      // Bina-badge wale channel naye _v2 id par hain kyunki
+      // phone par bane purane channel ka showBadge code se
+      // nahi badalta (lib/badgeTypes.ts dekho).
+      for (const channel of NOTIFICATION_CHANNELS) {
+        await Notifications.setNotificationChannelAsync(channel.id, {
+          name: channel.name,
           importance: Notifications.AndroidImportance.MAX,
           vibrationPattern: [0, 250, 250, 250],
           lightColor: '#7452C2',
+          showBadge: channel.showBadge,
         });
       }
+      // Purane channel (bookings/reminders/admin/sos/...)
+      // jaan-boojh kar delete nahi kiye: server ka purana
+      // version abhi unhi channel id par bhejta hai, aur
+      // channel na mile to band-app SOS/help notification
+      // dikhna hi band ho sakta hai. Server naya channel id
+      // istemal karne lage to purane channel khaali pad
+      // jaayenge; badge niyam naye _v2 channel par hi lagega.
     }
 
     // Permission na mili ho aur phone dobara poochne de to yahin
@@ -434,12 +444,22 @@ export async function sendLocalNotification(
       body,
       data: data || {},
       sound: true,
+      // Aam local notification icon badge nahi badhayegi.
+      badge: 0,
     },
-    trigger: null, // Show immediately
+    // General channel (showBadge false) par bhejo, warna
+    // default channel icon par dot la dega.
+    trigger: Platform.OS === 'android'
+      ? { channelId: 'general_v2' }
+      : null,
   });
 }
 
-/** Keep the phone's app-icon badge in step with the unread count. */
+/**
+ * Phone ke app-icon badge par kul number lagao. Kul ginti
+ * lib/appBadge.ts banata hai (message + community +
+ * announcement); ye function sirf phone par lagata hai.
+ */
 export async function syncAppBadgeCount(count: number): Promise<void> {
   // Web badge (badgin) rewrites document.title and throws on
   // navigation; the badge is a phone app-icon feature only.
@@ -478,6 +498,7 @@ export async function showIncomingMessageNotification(input: {
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
         lightColor: '#7452C2',
+        showBadge: true,
       });
     }
     await Notifications.scheduleNotificationAsync({
@@ -610,9 +631,13 @@ async function ensureDailyMoodReminderInner(userId: string): Promise<void> {
     // Phone par pehle se lage saare mood reminder dekho: duplicate
     // schedule (purani race se bane) yahin saaf honge, chahe unke
     // id save wali list me hon ya na hon.
-    let scheduled: { identifier: string; content?: { data?: unknown } }[] = [];
+    let scheduled: {
+      identifier: string;
+      content?: { data?: unknown };
+      trigger?: { channelId?: unknown } | null;
+    }[] = [];
     try {
-      scheduled = await Notifications.getAllScheduledNotificationsAsync();
+      scheduled = await Notifications.getAllScheduledNotificationsAsync() as typeof scheduled;
     } catch {
       scheduled = [];
     }
@@ -620,7 +645,13 @@ async function ensureDailyMoodReminderInner(userId: string): Promise<void> {
       (n.content?.data as { type?: unknown } | undefined)?.type === 'mood_reminder');
     if (storedIds.length === REMINDER_HOURS.length) {
       const live = new Set(scheduled.map((n) => n.identifier));
-      if (storedIds.every((id) => live.has(id))) {
+      // Purane 'reminders' channel par lage reminder icon par
+      // dot laate the; woh schedule naye bina-badge channel
+      // par dobara banna chahiye, isliye early return sirf
+      // tab jab saare reminder naye channel par hon.
+      const onBadgeFreeChannel = Platform.OS !== 'android' ||
+        moodScheduled.every((n) => n.trigger?.channelId === 'reminders_v2');
+      if (onBadgeFreeChannel && storedIds.every((id) => live.has(id))) {
         // Sahi 6 lage hain; unke alawa jo duplicate hain hata do.
         for (const extra of moodScheduled) {
           if (!storedIds.includes(extra.identifier)) {
@@ -641,11 +672,12 @@ async function ensureDailyMoodReminderInner(userId: string): Promise<void> {
       await Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined);
     }
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('reminders', {
+      await Notifications.setNotificationChannelAsync('reminders_v2', {
         name: 'Reminders',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
         lightColor: '#7452C2',
+        showBadge: false,
       });
     }
     const ids: string[] = [];
@@ -656,12 +688,14 @@ async function ensureDailyMoodReminderInner(userId: string): Promise<void> {
           body: 'How are you feeling right now?',
           data: { type: 'mood_reminder', userId },
           sound: true,
+          // Mood reminder icon badge nahi badhayega.
+          badge: 0,
         },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DAILY,
           hour,
           minute: 0,
-          channelId: 'reminders',
+          channelId: 'reminders_v2',
         },
       }));
     }
@@ -744,9 +778,13 @@ async function ensureMotivationalQuoteScheduleInner(userId: string): Promise<voi
     // duplicate/purane/dusre account ke slot hata do, sirf
     // missing slot naye lagao. Isi se duplicate nahi banta,
     // chahe AuthProvider aur Home ek saath bula lein.
-    let scheduled: { identifier: string; content?: { data?: unknown } }[] = [];
+    let scheduled: {
+      identifier: string;
+      content?: { data?: unknown };
+      trigger?: { channelId?: unknown } | null;
+    }[] = [];
     try {
-      scheduled = await Notifications.getAllScheduledNotificationsAsync();
+      scheduled = await Notifications.getAllScheduledNotificationsAsync() as typeof scheduled;
     } catch {
       scheduled = [];
     }
@@ -758,7 +796,12 @@ async function ensureMotivationalQuoteScheduleInner(userId: string): Promise<voi
         | undefined;
       if (data?.type !== 'motivational_quote') continue;
       const slotKey = typeof data.slotKey === 'string' ? data.slotKey : '';
-      if (data.userId === userId && desired.has(slotKey) && !keptSlotKeys.has(slotKey)) {
+      // Purane 'motivational' channel wala slot icon par dot
+      // laata tha; use rakho mat, naye bina-badge channel par
+      // dobara banega.
+      const onBadgeFreeChannel = Platform.OS !== 'android' ||
+        item.trigger?.channelId === 'motivational_v2';
+      if (onBadgeFreeChannel && data.userId === userId && desired.has(slotKey) && !keptSlotKeys.has(slotKey)) {
         keptSlotKeys.add(slotKey);
         keptIds.push(item.identifier);
       } else {
@@ -767,11 +810,12 @@ async function ensureMotivationalQuoteScheduleInner(userId: string): Promise<voi
       }
     }
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('motivational', {
+      await Notifications.setNotificationChannelAsync('motivational_v2', {
         name: 'Motivational quotes',
         importance: Notifications.AndroidImportance.DEFAULT,
         vibrationPattern: [0, 250],
         lightColor: '#7452C2',
+        showBadge: false,
       });
     }
     const ids = [...keptIds];
@@ -789,11 +833,13 @@ async function ensureMotivationalQuoteScheduleInner(userId: string): Promise<voi
             kind: entry.kind,
           },
           sound: true,
+          // Motivational quote icon badge nahi badhayega.
+          badge: 0,
         },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: entry.fireAt,
-          channelId: 'motivational',
+          channelId: 'motivational_v2',
         },
       }));
     }
@@ -947,3 +993,4 @@ export function clearLastNotificationResponse(): void {
     }
   });
 }
+

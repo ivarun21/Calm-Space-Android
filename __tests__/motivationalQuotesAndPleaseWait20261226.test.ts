@@ -131,7 +131,7 @@ describe('motivational quotes: schedule wiring', () => {
   it('local DATE schedule, alag type/channel/key, duplicate saaf', () => {
     expect(service).toContain('ensureMotivationalQuoteSchedule');
     expect(service).toContain("type: 'motivational_quote'");
-    expect(service).toContain("channelId: 'motivational'");
+    expect(service).toContain("channelId: 'motivational_v2'");
     expect(service).toContain('SchedulableTriggerInputTypes.DATE');
     expect(service).toContain('keptSlotKeys');
     expect(service).toContain('motivationalQuoteNotificationIdKey');
@@ -187,3 +187,4 @@ describe('Please wait text nahi: Authenticator aur Passkey', () => {
     expect(passkey).toContain('Add a passkey');
   });
 });
+

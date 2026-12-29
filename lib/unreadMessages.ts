@@ -12,10 +12,8 @@ import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { supabase } from './supabase';
 import { shouldSuppressMessageNotification } from './notificationNavigation';
-import {
-  showIncomingMessageNotification,
-  syncAppBadgeCount,
-} from './notificationService';
+import { showIncomingMessageNotification } from './notificationService';
+import { getAppBadgeTotal, setAppBadgePart } from './appBadge';
 import { shouldCatchUp, shouldRetry, subscribeWithResubscribe, uniqueChannelName } from './realtimeChannel';
 import { logger } from './logger';
 
@@ -59,10 +57,14 @@ const listeners = new Set<() => void>();
 
 function setUnreadCount(next: number): void {
   const clean = Number.isFinite(next) && next > 0 ? Math.floor(next) : 0;
-  if (clean === unreadCount) return;
+  const changed = clean !== unreadCount;
   unreadCount = clean;
-  listeners.forEach((listener) => listener());
-  void syncAppBadgeCount(clean);
+  if (changed) listeners.forEach((listener) => listener());
+  // Icon badge sirf message ka nahi hai: kul number
+  // message + community + announcement se banta hai.
+  // Ginti wahi ho tab bhi report karo: account badalne par
+  // kul number reset hua ho sakta hai.
+  setAppBadgePart('messages', clean, watcherUserId);
 }
 
 export function getUnreadMessageCount(): number {
@@ -119,7 +121,8 @@ async function notifyIncoming(row: IncomingMessageRow, userId: string): Promise<
     await showIncomingMessageNotification({
       senderId: row.sender_id as string,
       senderName,
-      badge: unreadCount,
+      // Icon par kul number: message + community + announcement.
+      badge: getAppBadgeTotal(),
     });
   } catch {
     // Notification display is best-effort; never an unhandled rejection.
@@ -182,7 +185,7 @@ export function startUnreadMessageWatcher(userId: string): void {
   });
 }
 
-/** Stop on sign-out / account switch and clear the badge. */
+/** Stop on sign-out / account switch; message wala badge hissa saaf. */
 export function stopUnreadMessageWatcher(): void {
   stopWatcherRealtime?.();
   stopWatcherRealtime = null;
@@ -192,3 +195,4 @@ export function stopUnreadMessageWatcher(): void {
   notifiedIds.clear();
   setUnreadCount(0);
 }
+

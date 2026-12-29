@@ -134,9 +134,14 @@ describe('client calls insert/update ke baad', () => {
   });
 
   it('admin/sos channel phone par bante hain', () => {
+    // Bina-badge channel naye _v2 id par hain (29 Dec 2026):
+    // purane channel ka showBadge phone par code se nahi badalta.
+    const channels = read('lib/badgeTypes.ts');
+    expect(channels).toContain("{ id: 'admin_v2', name: 'Admin alerts', showBadge: false }");
+    expect(channels).toContain("{ id: 'sos_v2', name: 'SOS alerts', showBadge: false }");
     const service = read('lib/notificationService.ts');
-    expect(service).toContain("['admin', 'Admin alerts']");
-    expect(service).toContain("['sos', 'SOS alerts']");
+    expect(service).toContain('NOTIFICATION_CHANNELS');
+    expect(service).toContain('showBadge: channel.showBadge');
   });
 
   it('report karwai ki umar ke liye updated_at migration taiyaar hai', () => {
@@ -148,3 +153,4 @@ describe('client calls insert/update ke baad', () => {
     expect(migration).toContain('before update on public.content_reports');
   });
 });
+

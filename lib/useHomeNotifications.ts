@@ -27,6 +27,12 @@ import {
   startUnreadMessageWatcher,
   stopUnreadMessageWatcher,
 } from '@/lib/unreadMessages';
+import {
+  markAnnouncementsSeen,
+  startAnnouncementBadgeWatcher,
+  stopAnnouncementBadgeWatcher,
+} from '@/lib/announcementBadge';
+import { clearAppBadge } from '@/lib/appBadge';
 
 interface HomeNotificationOptions {
   userId: string | null | undefined;
@@ -55,8 +61,15 @@ export function useHomeNotifications({
   // session. Started here (every role's home) and left running while
   // the user is on other screens; stopped only on sign-out.
   useEffect(() => {
-    if (userId) startUnreadMessageWatcher(userId);
-    else stopUnreadMessageWatcher();
+    if (userId) {
+      startUnreadMessageWatcher(userId);
+      // Nayi announcement bhi icon badge mein ginni hai.
+      startAnnouncementBadgeWatcher(userId);
+    } else {
+      stopUnreadMessageWatcher();
+      stopAnnouncementBadgeWatcher();
+      clearAppBadge();
+    }
   }, [userId]);
 
   useEffect(() => {
@@ -81,6 +94,11 @@ export function useHomeNotifications({
         return;
       }
       if (data?.type === 'announcement' || data?.type === 'booking' || data?.type === 'community_post') {
+        // Announcement notification khola: Home par announcement
+        // dikhegi, isliye seen mark karke badge ghata do.
+        if (data.type === 'announcement') {
+          void markAnnouncementsSeen(callbacksRef.current.userId);
+        }
         callbacksRef.current.onEventTap?.(data.type);
         return;
       }
@@ -156,3 +174,4 @@ export function useHomeNotifications({
 
   return { isRationaleVisible, confirmRationale, cancelRationale };
 }
+

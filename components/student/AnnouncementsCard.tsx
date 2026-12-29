@@ -1,13 +1,22 @@
 // Announcements from experts/admins, shown on the student home screen.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { useAnnouncements } from '@/api/Notifications';
 import { Ionicons } from '@expo/vector-icons';
 import { AutoRetry } from '@/components/AutoRetry';
+import { markAnnouncementsSeen } from '@/lib/announcementBadge';
 
 export function AnnouncementsCard({ profileType }: { profileType?: string | null }) {
   const { data = [], isLoading, isError, refetch } = useAnnouncements(profileType);
   const [expanded, setExpanded] = useState(false);
+
+  // Home par announcement dikh gayi: seen mark karo taaki
+  // app icon badge se announcement wala number hat jaaye.
+  useEffect(() => {
+    if (profileType && !isLoading && !isError) {
+      void markAnnouncementsSeen();
+    }
+  }, [profileType, isLoading, isError, data]);
   const shown = expanded ? data : data.slice(0, 3);
 
   return (
@@ -44,3 +53,4 @@ export function AnnouncementsCard({ profileType }: { profileType?: string | null
     </View>
   );
 }
+

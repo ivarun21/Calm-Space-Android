@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
-import { isFcmToken, parseServiceAccount, sendFcm } from './fcm.ts'
+import { badgeCountForPush, isFcmToken, parseServiceAccount, sendFcm } from './fcm.ts'
 import { bearerToken, createDedupe, createRateLimiter, JSON_HEADERS, readJsonBody } from '../_shared/guard.ts'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -68,7 +68,10 @@ serve(async (req) => {
       let recipientIds: string[] = []
       let title = 'Calm Space'
       let body = 'You have a new update'
-      let channelId = 'default'
+      // Bina-badge channel naye _v2 id par hain (purane phone
+      // par bane channel ka showBadge code se nahi badalta).
+      // Icon badge sirf announcement/message/community par.
+      let channelId = 'general_v2'
       if (event.type === 'announcement') {
         const { data: row, error } = await supabase.from('notifications')
           .select('sender_id, receiver_type, created_at').eq('id', eventId).maybeSingle()
@@ -136,7 +139,7 @@ serve(async (req) => {
         recipientIds = admins
         title = 'New help request'
         body = 'Open Calm Space to read the help request'
-        channelId = 'admin'
+        channelId = 'admin_v2'
       } else if (event.type === 'sos') {
         // SOS -> Admin. Location ke column (latitude/longitude/
         // address/naam) yahan select hi nahi hote, isliye woh
@@ -159,7 +162,7 @@ serve(async (req) => {
         recipientIds = admins
         title = 'SOS alert'
         body = 'An SOS has been shared. Open Calm Space to view it'
-        channelId = 'sos'
+        channelId = 'sos_v2'
       } else if (event.type === 'report') {
         // Nayi report -> Admin. Asal row content_reports mein;
         // woh na mile to help-table fallback row (sender bind
@@ -186,7 +189,7 @@ serve(async (req) => {
         recipientIds = admins
         title = 'New report'
         body = 'Open Calm Space to review the new report'
-        channelId = 'admin'
+        channelId = 'admin_v2'
       } else if (event.type === 'report_update') {
         // Report par karwai -> reporter (Student/Peer/Expert jo
         // bhi ho). Sirf Admin karwai kar sakta hai. Age
@@ -215,7 +218,7 @@ serve(async (req) => {
         recipientIds = row.reporter_id === auth.user.id ? [] : [row.reporter_id]
         title = statusTitle
         body = 'Open Calm Space to see the update'
-        channelId = 'default'
+        channelId = 'general_v2'
       } else if (event.type === 'new_user') {
         // Naya user register -> Admin. Actor khud naya user hai;
         // umar auth account ke created_at se pakki hoti hai
@@ -241,7 +244,7 @@ serve(async (req) => {
         recipientIds = admins
         title = 'New user registered'
         body = 'Open Calm Space to see the new user'
-        channelId = 'admin'
+        channelId = 'admin_v2'
       } else {
         // Booking: recipient table ke hisaab se status + actor se
         // banta hai, sirf "dusra wala" nahi:
@@ -289,7 +292,7 @@ serve(async (req) => {
         }
         recipientIds = recipientIds.filter(id => id && id !== auth.user.id)
         body = 'Open Calm Space to see your session'
-        channelId = 'bookings'
+        channelId = 'bookings_v2'
       }
       // Ek row + ek title par ek hi push: dobara wahi call
       // (retry/double-tap) dusra notification nahi bhejegi.
@@ -310,7 +313,13 @@ serve(async (req) => {
         .filter(isFcmToken))]
       if (!fcmTokens.length) { console.log('send-push message: no_tokens'); return json(200, { success: true, message: 'NO_REGISTERED_TOKENS' }) }
       const result = await sendFcm(fcmAccount, fcmTokens, {
-        title, body, channelId, data: { type: String(event.type), id: eventId },
+        title, body, channelId,
+        data: { type: String(event.type), id: eventId },
+        // Icon badge sirf announcement/community post par
+        // (har nayi cheez = 1); booking/help/SOS/report/
+        // report_update/new_user par badgeCount 0, payload
+        // mein notification_count aayega hi nahi.
+        badgeCount: badgeCountForPush(event.type, 1),
       })
       if (!result) { console.log('send-push message: provider_failed'); return json(502, { error: 'PUSH_PROVIDER_FAILED' }) }
       if (result.deadTokens.length) {
@@ -383,11 +392,19 @@ serve(async (req) => {
     const senderName = typeof senderProfile?.name === 'string'
       ? senderProfile.name.trim().replace(/\s+/g, ' ').slice(0, 60)
       : ''
+    // Band app mein icon number yahi se sahi rahega: recipient
+    // ke bina padhe message kitne hain (ye naya wala mila kar).
+    // Ginti na mile to 1; push is wajah se rukna nahi chahiye.
+    const { count: unreadCount } = await supabase.from('messages')
+      .select('id', { count: 'exact', head: true })
+      .eq('receiver_id', userIds[0])
+      .eq('is_read', false)
     const result = await sendFcm(fcmAccount, fcmTokens, {
       title: senderName || 'New message',
       body: 'Sent you a message',
       channelId: 'messages',
       data: { type: 'message', senderId: auth.user.id },
+      badgeCount: badgeCountForPush('message', unreadCount ?? 1),
     })
     if (!result) { console.log('send-push message: provider_failed'); return json(502, { error: 'PUSH_PROVIDER_FAILED' }) }
     if (result.deadTokens.length) {
@@ -402,3 +419,4 @@ serve(async (req) => {
     return json(500, { error: 'INTERNAL_SERVER_ERROR' })
   }
 })
+

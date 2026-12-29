@@ -58,9 +58,39 @@ export interface FcmNotification {
   body: string;
   channelId: string;
   data: Record<string, string>;
+  /**
+   * App icon badge number. Sirf announcement / message /
+   * community post par bheja jaata hai; baaki type par ye
+   * rakho hi mat (ya 0), taaki band app mein bhi icon par
+   * number na badhe.
+   */
+  badgeCount?: number;
+}
+
+/** Badge sirf in teen type par; baaki par number kabhi nahi. */
+export const BADGE_PUSH_TYPES = ['message', 'announcement', 'community_post']
+
+export function isBadgePushType(type: unknown): boolean {
+  return typeof type === 'string' && BADGE_PUSH_TYPES.includes(type)
+}
+
+/**
+ * Is push ke liye icon badge number kitna jayega. Badge wala
+ * type na ho to 0 — payload mein notification_count aayega
+ * hi nahi. Badge wale type par kam se kam 1.
+ */
+export function badgeCountForPush(
+  type: unknown,
+  requested: number | undefined,
+): number {
+  if (!isBadgePushType(type)) return 0
+  return Number.isFinite(requested) && (requested as number) > 0
+    ? Math.floor(requested as number)
+    : 1
 }
 
 export function buildFcmMessage(token: string, note: FcmNotification) {
+  const badgeCount = badgeCountForPush(note.data?.type, note.badgeCount)
   return {
     message: {
       token,
@@ -76,8 +106,16 @@ export function buildFcmMessage(token: string, note: FcmNotification) {
           visibility: 'PUBLIC',
           default_sound: true,
           default_vibrate_timings: true,
+          // Band app mein icon number yahi se aata hai. Sirf
+          // badge wale type par; baaki par ye field hi nahi,
+          // isliye unse number nahi badhega.
+          ...(badgeCount > 0 ? { notification_count: badgeCount } : {}),
         },
       },
+      // iOS par bhi wahi niyam: badge sirf teen type par.
+      ...(badgeCount > 0
+        ? { apns: { payload: { aps: { badge: badgeCount } } } }
+        : {}),
     },
   }
 }
@@ -201,3 +239,4 @@ export async function sendFcm(
   }
   return { accepted, deadTokens, failed }
 }
+
