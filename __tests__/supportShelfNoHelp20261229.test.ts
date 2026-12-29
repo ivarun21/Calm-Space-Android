@@ -24,4 +24,13 @@ describe('support shelf no help 2026-12-29', () => {
     const settings = read('components/settings/AccountSettingsSection.tsx');
     expect(settings).toContain('Need Help?');
   });
+  it('support page 2 row 2 column grid, Expert Location adjust', () => {
+    const shelf = read('src/features/shared/screens/SupportScreen.tsx');
+    expect(shelf).toContain('styles.supportGrid');
+    expect(shelf).toContain("flexBasis: '48%'");
+    expect(shelf).toContain("flexWrap: 'wrap'");
+    expect(shelf).toContain("area === 'expert'");
+    expect(shelf).toContain("'/expert/location'");
+    expect(shelf).not.toContain('maxWidth: 220');
+  });
 });

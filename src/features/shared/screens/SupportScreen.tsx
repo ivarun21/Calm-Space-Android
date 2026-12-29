@@ -47,15 +47,14 @@ export default function SupportPage() {
       {/* Support Content */}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content}>
 
-        {/* Support Tools Grid - 2x2 Layout */}
-        <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 16 }}>
+        {/* Support Tools: 2 column grid, 2 rows (Varun, 29 Dec 2026).
+            Expert: E Library / Learning / Mood / Location = 2x2.
+            Student/Peer: 3 tiles + spacer. Admin: 2 tiles. */}
+        <View style={styles.supportGrid}>
           <TouchableOpacity style={styles.supportButton} onPress={() => { void openExternalUrl('https://sgtuniversity.knimbus.com/user#/').then((opened) => { if (!opened) Alert.alert('Could not open E Library', 'Please check your connection and try again.'); }); }} accessibilityRole="button" accessibilityLabel="E Library">
             <SupportIcon name="library" label="E Library" />
             <Text style={[styles.supportButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>E Library</Text>
           </TouchableOpacity>
-          <View style={{ flex: 1, maxWidth: 220, marginHorizontal: 10 }} />
-        </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 16 }}>
           <TouchableOpacity style={styles.supportButton} onPress={() => openAreaRoute('learning')} accessibilityRole="button" accessibilityLabel="Learning Support">
             <SupportIcon name="learning" label="Learning Support" />
             <Text style={[styles.supportButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Learning Support</Text>
@@ -66,16 +65,14 @@ export default function SupportPage() {
             <Text style={[styles.supportButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Mood Playlist</Text>
           </TouchableOpacity>
           )}
-        </View>
-        {area === 'expert' && (
-        <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 16 }}>
+          {area === 'expert' && (
           <TouchableOpacity style={styles.supportButton} onPress={() => router.push('/expert/location' as Href)} accessibilityRole="button" accessibilityLabel="Location">
             <SupportIcon name="location" label="Location" />
             <Text style={[styles.supportButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Location</Text>
           </TouchableOpacity>
-          <View style={{ flex: 1, maxWidth: 220, marginHorizontal: 10 }} />
+          )}
+          {area === 'student' && <View style={styles.supportSpacer} />}
         </View>
-        )}
       </ScrollView>
     </View>
   );
@@ -144,13 +141,20 @@ const styles = StyleSheet.create({
   supportGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
+    justifyContent: 'space-between',
+    rowGap: 16,
+    width: '100%',
+    marginTop: 10,
+    paddingHorizontal: 4,
+  },
+  supportSpacer: {
+    flexBasis: '48%',
+    maxWidth: '48%',
   },
   supportButton: {
-    flex: 1,
-    maxWidth: 220,
-    minHeight: 88,
+    flexBasis: '48%',
+    maxWidth: '48%',
+    minHeight: 132,
     borderRadius: 24,
     justifyContent: 'center',
     alignItems: 'center',
@@ -159,8 +163,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.12,
     shadowRadius: 5,
-    marginHorizontal: 10,
-    marginVertical: 8,
     backgroundColor: '#F7F0FE',
     borderWidth: 1,
     borderColor: '#E7E4FB',
