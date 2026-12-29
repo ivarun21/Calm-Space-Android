@@ -194,10 +194,9 @@ export default function ExpertChatPage() {
     const [loading, setLoading] = useState(false);
     const [loadFailed, setLoadFailed] = useState(false);
     const [retryCount, setRetryCount] = useState(0);
-    const [isSending, setIsSending] = useState(false);
+    // Send buffer nahi: optimistic turant, server peeche.
     const flatListRef = useRef<FlatList>(null);
     const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const sendInFlightRef = useRef(false);
     const clearCutoffRef = useRef<number | null>(null);
     const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(new Set());
     const deletedIdsRef = useRef<ReadonlySet<string>>(new Set());
@@ -220,7 +219,7 @@ export default function ExpertChatPage() {
         scrollTimeoutRef.current = setTimeout(() => {
             scrollTimeoutRef.current = null;
             flatListRef.current?.scrollToEnd({ animated });
-        }, 100);
+        }, 0);
     }, []);
 
     useEffect(() => {
@@ -520,7 +519,6 @@ export default function ExpertChatPage() {
                 });
             }
             setDisplayedChatKey(chatKey);
-            scrollToLatest(true);
         } catch (error) {
             if (activeChatRef.current === chatKey) {
                 // Fail hua message screen par hi rehta hai, "Not
@@ -553,9 +551,6 @@ export default function ExpertChatPage() {
             Alert.alert('Error', 'Missing expert or student information');
             return;
         }
-        if (sendInFlightRef.current) return;
-        sendInFlightRef.current = true;
-        setIsSending(true);
         const replySnapshot = replyTarget;
         setReplyTarget(null);
         const tempId = generateIdempotencyKey();
@@ -567,13 +562,8 @@ export default function ExpertChatPage() {
             send_state: 'sending',
         } as ChatMessage]);
         setNewMessage('');
-        scrollToLatest(true);
-        try {
-            await attemptSend(text, tempId, replySnapshot);
-        } finally {
-            sendInFlightRef.current = false;
-            setIsSending(false);
-        }
+        scrollToLatest(false);
+        void attemptSend(text, tempId, replySnapshot);
     }, [online, newMessage, chatKey, expertId, studentId, chatReady,
         replyTarget, expertName, scrollToLatest, attemptSend]);
 
@@ -802,8 +792,8 @@ export default function ExpertChatPage() {
                         keyboardShouldPersistTaps="handled"
                         showsVerticalScrollIndicator={false}
                         initialNumToRender={15}
-                        maxToRenderPerBatch={10}
-                        windowSize={10}
+                        maxToRenderPerBatch={6}
+                        windowSize={7}
                         removeClippedSubviews
                         style={styles.messagesList}
                         contentContainerStyle={styles.messagesContainer}
@@ -831,12 +821,12 @@ export default function ExpertChatPage() {
                     accessibilityLabel="Type your message"
                 />
                 <TouchableOpacity
-                    style={[styles.sendButton, (isSending || newMessage.trim() === '') && { opacity: 0.6 }]}
+                    style={[styles.sendButton, newMessage.trim() === '' && { opacity: 0.6 }]}
                     onPress={sendMessage}
-                    disabled={isSending || newMessage.trim() === ''}
-                    accessibilityState={{ disabled: isSending || newMessage.trim() === '', busy: isSending }}
+                    disabled={newMessage.trim() === ''}
+                    accessibilityState={{ disabled: newMessage.trim() === '' }}
                 >
-                    <Text style={[styles.sendButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isSending ? 'Sending...' : 'Send'}</Text>
+                    <Text style={[styles.sendButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{'Send'}</Text>
                 </TouchableOpacity>
             </View>
 

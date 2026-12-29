@@ -315,9 +315,8 @@ export default function Chat() {
   const keyboardInset = useKeyboardComposerInset();
   const online = useOnline();
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
-  const [isSending, setIsSending] = useState(false);
-  // State updates are asynchronous: guard rapid taps before the next render.
-  const sendRequestInFlight = useRef(false);
+  // Send kabhi buffer nahi dikhata: message turant screen par,
+  // encrypt/insert peeche. Ek ke baad ek message bhi rukta nahi.
   // Ek fail hue message par baar-baar tap se do retry na chalein.
   const retryInFlightRef = useRef(new Set<string>());
   // Presence ka sirf aakhri aaye message ka time rakho; Online/
@@ -831,7 +830,7 @@ export default function Chat() {
       Alert.alert('No internet', 'You are offline. Your message is kept here; send it when internet is back.');
       return;
     }
-    if (newMessage.trim() === '' || sendRequestInFlight.current) return;
+    if (newMessage.trim() === '') return;
     if (!chatKey || displayedChatKey !== chatKey || profile?.id !== signedInUserId || !profile?.id) {
       Alert.alert('Please wait', 'Your profile is still loading. Your message is kept here; send it in a moment.');
       return;
@@ -850,8 +849,6 @@ export default function Chat() {
       return;
     }
 
-    sendRequestInFlight.current = true;
-    setIsSending(true);
     const replySnapshot = replyTarget;
     const replyTo = replySnapshot?.id ?? null;
 
@@ -881,21 +878,14 @@ export default function Chat() {
     setNewMessage('');
     setReplyTarget(null);
 
-    // Scroll immediately
-    setTimeout(() => {
-      flatListRef.current?.scrollToEnd({ animated: true });
-    }, 0);
+    // Scroll usi frame mein, animation ka buffer nahi.
+    requestAnimationFrame(() => {
+      flatListRef.current?.scrollToEnd({ animated: false });
+    });
 
     // Server ko turant bhejo: optimistic message pehle hi screen par
     // hai, interaction khatm hone ka wait message ko late karta tha.
-    void (async () => {
-      try {
-        await sendMessage(messageToSend, tempMessage.id, replySnapshot);
-      } finally {
-        sendRequestInFlight.current = false;
-        setIsSending(false);
-      }
-    })();
+    void sendMessage(messageToSend, tempMessage.id, replySnapshot);
   }, [newMessage, profile, resolvedParticipantId, signedInUserId, chatKey, displayedChatKey, replyTarget, online, sendMessage]);
 
   // Fail hue bubble par tap: wahi text, wahi id, wahi quote.
@@ -1240,7 +1230,7 @@ export default function Chat() {
       {/* Messages */}
       <View style={{ flex: 1 }}>
         <ChatFadeIn key={chatKey ?? 'chat'}>
-        <FlatList updateCellsBatchingPeriod={16}
+        <FlatList
           ref={flatListRef}
           data={chatListItems}
           renderItem={renderMessage}
@@ -1249,10 +1239,10 @@ export default function Chat() {
           contentContainerStyle={styles.messagesContainer}
           showsVerticalScrollIndicator={false}
           removeClippedSubviews={true}
-          maxToRenderPerBatch={10}
-          windowSize={10}
+          maxToRenderPerBatch={6}
+          windowSize={7}
           initialNumToRender={15}
-          updateCellsBatchingPeriod={50}
+          updateCellsBatchingPeriod={16}
           getItemLayout={undefined}
           disableVirtualization={false}
           keyboardShouldPersistTaps="handled"
@@ -1309,12 +1299,12 @@ export default function Chat() {
           accessibilityRole="button"
           accessibilityLabel="Send message"
           onPress={handleSendMessage}
-          style={[styles.sendButton, (isSending || !chatKey || displayedChatKey !== chatKey || isContactBlocked || newMessage.trim() === '') && { opacity: 0.5 }]}
+          style={[styles.sendButton, (!chatKey || displayedChatKey !== chatKey || isContactBlocked || newMessage.trim() === '') && { opacity: 0.5 }]}
           activeOpacity={0.3}
           delayPressIn={0}
-          disabled={isSending || !chatKey || displayedChatKey !== chatKey || isContactBlocked || newMessage.trim() === ''}
+          disabled={!chatKey || displayedChatKey !== chatKey || isContactBlocked || newMessage.trim() === ''}
         >
-          <Text style={[styles.sendButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isSending ? 'Sending...' : 'Send'}</Text>
+          <Text style={[styles.sendButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{'Send'}</Text>
         </TouchableOpacity>
       </View>
 

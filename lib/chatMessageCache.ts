@@ -121,6 +121,36 @@ export async function loadCachedMessages(
   }
 }
 
+// Phone par likhna send wale frame se bahar: ek chat ke lagataar
+// save ek ho jaate hain, sirf aakhri copy likhti hai. Memory cache
+// upar turant bhar jaata hai, isliye chat khulna slow nahi hota.
+const pendingPersists = new Map<string, ReturnType<typeof setTimeout>>();
+function schedulePersist(
+  accountId: string,
+  contactId: string,
+  clean: ChatMessage[],
+): void {
+  const key = memoryKey(accountId, contactId);
+  const pending = pendingPersists.get(key);
+  if (pending) clearTimeout(pending);
+  pendingPersists.set(key, setTimeout(() => {
+    pendingPersists.delete(key);
+    void AsyncStorage.setItem(
+      chatCacheStorageKey(accountId, contactId),
+      JSON.stringify(clean),
+    ).catch(() => undefined);
+  }, 300));
+}
+function cancelPersist(accountId: string, contactId?: string): void {
+  for (const [key, timer] of pendingPersists) {
+    if (key === memoryKey(accountId, contactId ?? '')
+        || (!contactId && key.startsWith(`${accountId}:`))) {
+      clearTimeout(timer);
+      pendingPersists.delete(key);
+    }
+  }
+}
+
 export function saveCachedMessages(
   accountId: string,
   contactId: string,
@@ -165,10 +195,7 @@ export function saveCachedMessages(
   for (const stale of ownKeys.slice(0, Math.max(0, ownKeys.length - CHAT_CACHE_MAX_CONVERSATIONS))) {
     memoryCache.delete(stale);
   }
-  void AsyncStorage.setItem(
-    chatCacheStorageKey(accountId, contactId),
-    JSON.stringify(clean),
-  ).catch(() => undefined);
+  schedulePersist(accountId, contactId, clean);
 }
 
 /** Inbox ke paas pehle se aaye messages se har chat ka cache bhar do,
@@ -195,6 +222,7 @@ export async function clearCachedConversation(
   accountId: string,
   contactId: string,
 ): Promise<void> {
+  cancelPersist(accountId, contactId);
   memoryCache.delete(memoryKey(accountId, contactId));
   try {
     await AsyncStorage.removeItem(chatCacheStorageKey(accountId, contactId));
@@ -205,6 +233,7 @@ export async function clearCachedConversation(
 
 /** Logout par is account ka saara chat cache phone se hata do. */
 export async function clearChatCacheForUser(accountId: string): Promise<void> {
+  cancelPersist(accountId);
   for (const key of [...memoryCache.keys()]) {
     if (key.startsWith(`${accountId}:`)) memoryCache.delete(key);
   }
