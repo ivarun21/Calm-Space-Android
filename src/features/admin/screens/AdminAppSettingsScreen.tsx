@@ -5,7 +5,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
-import { PanelTabBar } from '@/components/PanelTabBar';
 import { BackButton } from '@/components/BackButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
@@ -69,7 +68,6 @@ export default function AdminAppSettings() {
         <View style={{ height: GLASS_TAB_BAR_SPACE }} />
       </ScrollView>
 
-      <PanelTabBar panel="admin" active="settings" />
     </View>
   );
 }

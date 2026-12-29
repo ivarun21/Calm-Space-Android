@@ -44,10 +44,10 @@ const read = (rel: string) =>
 
 describe('audit fixes 24 Dec 2026', () => {
   it('1. Home tab dismissTo se ek hi Home, Peer embedded me apni bar nahi', () => {
-    const bar = read('components/PanelTabBar.tsx');
-    expect(bar).toContain('router.dismissTo(href as never)');
+    const bar = read('components/FixedTabBar.tsx');
+    expect(bar).toContain('router.dismissTo(');
     const buddy = read('src/features/student/screens/BuddyConnectScreen.tsx');
-    expect(buddy).toContain("router.dismissTo('/student/student-home?tab=home'");
+    expect(buddy).not.toContain('<GlassTabBar');
     expect(buddy).not.toContain("router.replace('/student/student-home?tab=");
     const peer = read('src/features/student/screens/PeerScreen.tsx');
     expect(peer).toContain('embedded = false');

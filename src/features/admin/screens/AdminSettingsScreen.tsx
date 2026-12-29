@@ -10,7 +10,6 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
 import { Alert } from '@/lib/appAlert';
-import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { BlockedUsersSection } from '@/components/settings/BlockedUsersSection';
@@ -186,7 +185,6 @@ export default function AdminSetting() {
       </ScrollView>
       </KeyboardAvoidingView>
 
-      <PanelTabBar panel="admin" active="settings" />
     </View>
   );
 }

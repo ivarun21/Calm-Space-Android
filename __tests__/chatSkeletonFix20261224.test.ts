@@ -30,15 +30,15 @@ describe('tab bar all panels', () => {
     expect(read('src/features/admin/screens/AdminMessagesScreen.tsx')).toContain('panel="admin"');
     const msg = read('src/features/student/screens/MessagesScreen.tsx');
     expect(msg).not.toContain('BackButton');
-    expect(msg).toContain('<PanelTabBar panel={panel} active="messages"');
+    expect(msg).not.toContain('PanelTabBar');
+    expect(read('lib/tabBarRoute.ts')).toContain("'/admin/message'");
   });
   it('Messages tab sirf Admin me hai; Student/Expert home button se khulta hai', () => {
-    const bar = read('components/PanelTabBar.tsx');
-    expect(bar).not.toContain("go('/student/message')");
-    expect(bar).not.toContain("go('/expert/consultation')");
-    expect(bar).toContain("go('/admin/message')");
-    expect(read('src/features/expert/screens/ConsultationScreen.tsx'))
-      .toContain('<PanelTabBar panel="expert" active="messages" />');
+    const bar = read('components/FixedTabBar.tsx');
+    expect(bar).not.toContain("'/student/message'");
+    expect(bar).not.toContain("'/expert/consultation'");
+    expect(bar).toContain("goScreen('/admin/message'");
+    expect(read('lib/tabBarRoute.ts')).toContain("'/expert/consultation'");
     expect(read('src/features/student/screens/BuddyConnectScreen.tsx'))
       .not.toContain("key: 'messages'");
   });

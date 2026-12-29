@@ -41,7 +41,7 @@ import { MoodCalendar } from '@/components/student/MoodCalendar';
 import { useMoodTracking } from '@/src/features/mood/hooks/useMoodTracking';
 import { isValidAdminCommunityPost } from '@/lib/adminCommunitySafety';
 import { BlurTargetView } from 'expo-blur';
-import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { ActivityLogs } from '@/components/admin/ActivityLogs';
 import { AppUsageCard } from '@/components/admin/AppUsageCard';
 import { ContentReports } from '@/components/admin/ContentReports';
@@ -54,7 +54,6 @@ import type { AnnouncementForm } from '@/components/expert/NotificationSender';
 import Toast from 'react-native-toast-message';
 import { Alert } from '@/lib/appAlert';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
-import { useUnreadMessageCount } from '@/lib/unreadMessages';
 import { useAdminBadges } from '@/lib/useAdminBadges';
 import { setCommunityOpen, useCommunityBadge } from '@/lib/useCommunityBadge';
 import { PermissionRationaleModal } from '@/components/modals/PermissionRationaleModal';
@@ -77,7 +76,6 @@ export default function AdminHome() {
   const router = useRouter();
   usePrefetchRoutes(['/admin/admin-setting', '/admin/message', '/admin/location']);
   const { session } = useAuth();
-  const unreadMessages = useUnreadMessageCount();
   const { helpCount, locationCount, reportCount } = useAdminBadges(session?.user.id, true);
   const { communityBadge, markCommunitySeen } = useCommunityBadge(session?.user.id);
   const { data: adminProfile, isLoading: checkingAdmin } = useProfile(session?.user.id);
@@ -94,6 +92,14 @@ export default function AdminHome() {
     else if (tabParam === 'community') setActiveTab('BuddyConnect');
   }
   const [moderationTab, setModerationTab] = useState<'reports' | 'location' | 'help' | 'posts'>('reports');
+  // Fixed tab bar se Moderation dabane par mod=reports aata hai:
+  // wahi purana vyavhaar, reports tab khulta hai.
+  const modParam = useLocalSearchParams<{ mod?: string }>().mod;
+  const [prevModParam, setPrevModParam] = useState(modParam);
+  if (modParam !== prevModParam) {
+    setPrevModParam(modParam);
+    if (modParam === 'reports') setModerationTab('reports');
+  }
   // Community posts khule hon tabhi badge reset ho; Moderation
   // (reports) khulne se bina dekhi posts seen nahi hoti.
   useEffect(() => {
@@ -724,16 +730,6 @@ export default function AdminHome() {
         </SmoothFadeIn>
       </BlurTargetView>
 
-      <GlassTabBar
-        blurTarget={blurTargetRef}
-        items={[
-          { key: 'home', label: 'Overview', icon: 'grid-outline', active: activeTab === 'home', onPress: () => { setHomeSection('overview'); setActiveTab('home'); } },
-          { key: 'community', label: 'Moderation', icon: 'shield-checkmark-outline', active: activeTab === 'BuddyConnect' && moderationTab !== 'posts', badge: helpCount + reportCount, onPress: () => { setModerationTab('reports'); setActiveTab('BuddyConnect'); } },
-          { key: 'logs', label: 'Safety', icon: 'list-outline', active: activeTab === 'logs', onPress: () => setActiveTab('logs') },
-          { key: 'messages', label: 'Messages', icon: 'chatbubbles', active: false, badge: unreadMessages, onPress: () => router.push('/admin/message') },
-          { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/admin/admin-setting') },
-        ]}
-      />
       <PermissionRationaleModal
         isVisible={isRationaleVisible}
         onConfirm={() => { void confirmRationale(); }}

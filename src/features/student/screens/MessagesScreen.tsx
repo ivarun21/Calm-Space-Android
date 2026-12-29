@@ -40,7 +40,6 @@ import { useBlockedUsers } from '@/lib/useBlockedUsers';
 import { useAdminBlockToggle } from '@/lib/useAdminBlockToggle';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { AutoRetry } from '@/components/AutoRetry';
-import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { loadScreenCache, peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 
@@ -941,7 +940,6 @@ Start a chat with New Chat. When someone messages you, it will appear here.
         }}
       />
       <ReportReasonHost />
-      <PanelTabBar panel={panel} active="messages" isPeer={profile?.type === 'PEER'} registration={profile?.registration_number ? String(profile.registration_number) : undefined} />
     </View>
   );
 }

@@ -18,7 +18,6 @@ import {
   type NormalizedStudentLocation,
 } from '@/lib/adminLocationSafety';
 import { Alert } from '@/lib/appAlert';
-import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
@@ -525,7 +524,6 @@ export function AdminLocationContent({ embedded = false }: { embedded?: boolean 
   return (
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} style={{ flex: 1, padding: 24 }}>
       {body}
-      <PanelTabBar panel="admin" active="sos" />
     </LinearGradient>
   );
 }

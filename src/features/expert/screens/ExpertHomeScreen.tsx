@@ -18,7 +18,7 @@ import { useInsertNotification, useNotificationsByExpertId } from '@/api/Notific
 import { ensureAutoSlots } from '@/lib/autoSchedule';
 import { AnnouncementManager } from '@/components/expert/AnnouncementManager';
 import { BlurTargetView } from 'expo-blur';
-import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { useHomeNotifications } from '@/lib/useHomeNotifications';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
@@ -83,7 +83,7 @@ export default function ExpertHome() {
 
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
-  const { communityBadge, markCommunitySeen } = useCommunityBadge(session?.user.id);
+  const { markCommunitySeen } = useCommunityBadge(session?.user.id);
   // Community tab khula ho to badge na badhe.
   useEffect(() => {
     if (activeTab !== 'community') return;
@@ -495,7 +495,6 @@ export default function ExpertHome() {
         </SmoothFadeIn>
       </BlurTargetView>
 
-      <TabBar activeTab={activeTab} setActiveTab={setActiveTab} blurTarget={blurTargetRef} communityBadge={communityBadge} markCommunitySeen={markCommunitySeen} />
 
       <MoodCheckInModal
         visible={moodModalVisible}
@@ -649,20 +648,6 @@ const ActionButton = ({ icon, label, onPress, badge, tint = '#FFFFFF', ink = '#5
   </TouchableOpacity>
 );
 
-const TabBar = ({ activeTab, setActiveTab, blurTarget, communityBadge, markCommunitySeen }: any) => {
-  const router = useRouter();
-  return (
-    <GlassTabBar
-      blurTarget={blurTarget}
-      items={[
-        { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
-        { key: 'mood', label: 'Stats', icon: 'bar-chart', active: activeTab === 'mood', onPress: () => setActiveTab('mood') },
-        { key: 'community', label: 'Community', icon: 'people', active: activeTab === 'community', badge: communityBadge, onPress: () => { markCommunitySeen?.(); setActiveTab('community'); } },
-        { key: 'settings', label: 'Settings', icon: 'settings', active: false, onPress: () => router.push('/expert/expert-setting') },
-      ]}
-    />
-  );
-};
 
 // Student Home wale hi icon, design same to same rahe.
 const WindIcon: React.FC = () => (

@@ -11,7 +11,7 @@ describe('messages overlapping permanent fix 2026-12-26', () => {
   ])('%s loading sirf bina cache, overlap nahi, back nahi tab bar hai', (rel) => {
     const src = read(rel);
     expect(src).not.toContain('BackButton');
-    expect(src).toContain('PanelTabBar');
+    expect(src).not.toContain('PanelTabBar');
     expect(src).toContain('const inboxBodyState');
     expect(src).not.toContain('key={inboxBodyState}');
     expect(src).toContain("inboxBodyState === 'loading'");
@@ -22,7 +22,7 @@ describe('messages overlapping permanent fix 2026-12-26', () => {
   it('student cache hote hi loading band', () => {
     const src = read('src/features/student/screens/MessagesScreen.tsx');
     expect(src).toContain('sentMessages.length > 0');
-    expect(src).toContain("active=\"messages\"");
+    expect(read('lib/tabBarRoute.ts')).toContain("active: 'messages'");
   });
 
   it('loading bilkul nahi — na spinner na text, seedha load', () => {
@@ -52,6 +52,6 @@ describe('messages overlapping permanent fix 2026-12-26', () => {
   it('expert cache hote hi loading band', () => {
     const src = read('src/features/expert/screens/ConsultationScreen.tsx');
     expect(src).toContain('groupedConversations.length > 0');
-    expect(src).toContain('panel="expert" active="messages"');
+    expect(read('lib/tabBarRoute.ts')).toContain("'/expert/consultation'");
   });
 });

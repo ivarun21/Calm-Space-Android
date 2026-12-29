@@ -14,7 +14,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UnreadBadge } from '@/components/chat/UnreadBadge';
 
@@ -42,19 +41,15 @@ export const GLASS_TAB_BAR_SPACE = 104;
 export function GlassTabBar({
   items,
   blurTarget,
+  hidden = false,
 }: {
   items: GlassTabItem[];
   blurTarget?: React.RefObject<React.ElementRef<typeof View> | null>;
+  /** Bar mounted rehta hai, sirf dikhta nahi (bubble jagah yaad). */
+  hidden?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const [keyboardVisible, setKeyboardVisible] = useState(false);
-  const [screenFocused, setScreenFocused] = useState(false);
-  useFocusEffect(
-    useCallback(() => {
-      setScreenFocused(true);
-      return () => setScreenFocused(false);
-    }, []),
-  );
   const [barWidth, setBarWidth] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [dragKey, setDragKey] = useState<string | undefined>(undefined);
@@ -130,15 +125,17 @@ export function GlassTabBar({
     [bubbleX, itemWidth, reducedMotion],
   );
 
-  useFocusEffect(
-    useCallback(() => {
-      pendingRef.current = false;
-      pendingTokenRef.current += 1;
-      setSelectedKey(activeKey);
-      targetIndexRef.current = activeIndex;
-      if (placedRef.current && itemWidth) slideBubbleTo(activeIndex);
-    }, [activeIndex, activeKey, itemWidth, slideBubbleTo]),
-  );
+  // Screen badli (ya bar wapas dikha): purana pending tap bhool
+  // jao, bubble naye active tab par slide ho — bar wahi ek hai.
+  useEffect(() => {
+    if (hidden) return;
+    pendingRef.current = false;
+    pendingTokenRef.current += 1;
+    setSelectedKey(activeKey);
+    targetIndexRef.current = activeIndex;
+    if (placedRef.current && itemWidth) slideBubbleTo(activeIndex);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hidden]);
 
   useEffect(() => {
     if (pendingRef.current || draggingRef.current) return;
@@ -215,7 +212,7 @@ export function GlassTabBar({
 
   const effectiveSelectedKey = dragKey ?? (pendingRef.current ? selectedKey : activeKey);
 
-  if (keyboardVisible || !screenFocused) return null;
+  if (keyboardVisible || hidden) return null;
 
   return (
     <View

@@ -36,7 +36,6 @@ import { promptBlock, promptReport } from '@/lib/reportPrompt';
 import { ReportReasonHost } from '@/components/modals/ReportReasonHost';
 import { chatAliasStorageKey } from '@/lib/chatAliasStorage';
 import { AutoRetry } from '@/components/AutoRetry';
-import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { loadScreenCache, peekScreenCache, saveScreenCache } from '@/lib/screenDataCache';
 
@@ -763,7 +762,6 @@ export default function ConsultationPage() {
                 }}
             />
             <ReportReasonHost />
-            <PanelTabBar panel="expert" active="messages" />
         </KeyboardAvoidingView>
     );
 }

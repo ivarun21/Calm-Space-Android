@@ -28,7 +28,6 @@ import { friendlyErrorMessage } from '@/lib/userError';
 import { legacyToolkitGratitudeKey } from '@/lib/journalStorage';
 import { clearLocalAccountData } from '@/lib/sessionLogout';
 import { Alert } from '@/lib/appAlert';
-import { PanelTabBar } from '@/components/PanelTabBar';
 import { BackButton } from '@/components/BackButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
@@ -230,7 +229,6 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
           <Text style={styles.loadingText}>Could not load your profile. Please check your connection.</Text>
           <AutoRetry onRetry={() => { void refetchProfile(); }} />
         </View>
-        <PanelTabBar panel="student" active="settings" />
       </LinearGradient>
     );
   }
@@ -426,7 +424,6 @@ export default function StudentSetting({ initialView = 'settings' }: { initialVi
         onSelect={(index) => { void handleSelectProfilePic(index); }}
         onClose={() => setChoosePicModal(false)}
       />
-      <PanelTabBar panel="student" active="settings" isPeer={safeProfile?.type === 'PEER'} />
     </LinearGradient>
   );
 }

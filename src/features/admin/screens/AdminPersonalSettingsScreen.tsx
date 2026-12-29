@@ -4,7 +4,6 @@ import { Image, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleShee
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
 import { isVerifiedAdminAccount } from '@/lib/adminAccountSafety';
-import { PanelTabBar } from '@/components/PanelTabBar';
 import { BackButton } from '@/components/BackButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
@@ -79,7 +78,6 @@ export default function AdminPersonalSettings() {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <PanelTabBar panel="admin" active="settings" />
     </View>
   );
 }

@@ -15,7 +15,7 @@ describe('home design (Varun Evening Calm screenshot, 19 Dec)', () => {
     expect(src).toContain("tabBar: '#F6F4FD'");
     // Bar ab shared GlassTabBar hai: sliding bubble active tab ke
     // peeche, icon plain (koi circle background nahi), active blue
-    expect(src).toContain('<GlassTabBar');
+    expect(src).not.toContain('<GlassTabBar');
     const bar = fs.readFileSync(
       path.join(__dirname, '..', 'components/GlassTabBar.tsx'), 'utf8');
     expect(bar).toContain('styles.bubble');

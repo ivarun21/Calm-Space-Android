@@ -27,10 +27,10 @@ describe('messages tab duplicate 2026-12-24', () => {
   });
 
   it('Community/Settings tab bar se bhi Messages hata (24 Dec baad me)', () => {
-    const bar = read('components/PanelTabBar.tsx');
-    expect(bar).not.toContain("go('/student/message')");
-    expect(bar).not.toContain("go('/expert/consultation')");
-    expect(bar).toContain("go('/admin/message')");
+    const bar = read('components/FixedTabBar.tsx');
+    expect(bar).not.toContain("'/student/message'");
+    expect(bar).not.toContain("'/expert/consultation'");
+    expect(bar).toContain("goScreen('/admin/message'");
     expect(read('src/features/student/screens/BuddyConnectScreen.tsx'))
       .not.toContain("key: 'messages'");
   });

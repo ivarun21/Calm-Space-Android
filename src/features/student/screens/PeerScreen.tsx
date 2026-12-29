@@ -8,7 +8,6 @@ import { useAuth } from "@/providers/AuthProvider";
 import { useProfile } from "@/api/Profile";
 import { useEffect, useState } from "react";
 import { ensureAutoSlots } from "@/lib/autoSchedule";
-import { PanelTabBar } from '@/components/PanelTabBar';
 import { topSafePadding } from '@/lib/topSafePadding';
 import PeerClientsPage from './PeerClientsScreen';
 
@@ -82,9 +81,6 @@ const PeerScreen = ({ embedded = false }: { embedded?: boolean } = {}) => {
         </LinearGradient>
         {/* Fixed tab bar, baaki tab screens jaisa hi — dead-end nahi.
             Home ke andar embedded ho to Home ki bar hi kaafi hai. */}
-        {!embedded && (
-          <PanelTabBar panel="student" active="peer" isPeer registration={profile?.registration_number ? String(profile.registration_number) : undefined} />
-        )}
       </>
     );
 };

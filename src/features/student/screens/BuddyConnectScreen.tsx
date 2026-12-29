@@ -47,7 +47,7 @@ import { mapCommunityCommentRow, mapCommunityFeedRow, mapLegacyCommunityComment,
 import { FIELD_LIMITS, validateCommunityComment, validateCommunityPost } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
-import { GLASS_TAB_BAR_SPACE, GlassTabBar } from '@/components/GlassTabBar';
+import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AutoRetry } from '@/components/AutoRetry';
@@ -829,16 +829,6 @@ export default function BuddyConnect() {
 
       {/* Same glass tab bar as Home; Community active. Modals below
           render above it, so comments sheet opens over the bar. */}
-      <GlassTabBar
-        items={[
-          { key: 'home', label: 'Home', icon: 'home', active: false, onPress: () => router.dismissTo('/student/student-home?tab=home' as never) },
-          { key: 'mood', label: 'Stats', icon: 'bar-chart', active: false, onPress: () => router.dismissTo('/student/student-home?tab=mood' as never) },
-          { key: 'community', label: 'Community', icon: 'people', active: true, onPress: () => {} },
-          // Messages tab nahi: home par already Messages button hai.
-          ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: false, onPress: () => router.dismissTo('/student/student-home?tab=peer' as never) }] : []),
-          { key: 'setting', label: 'Settings', icon: 'settings-outline', active: false, onPress: () => router.replace((studentRegNo ? `/student/student-setting?registration=${studentRegNo}` : '/student/student-setting') as never) },
-        ]}
-      />
 
       <Modal statusBarTranslucent navigationBarTranslucent
         animationType="none"

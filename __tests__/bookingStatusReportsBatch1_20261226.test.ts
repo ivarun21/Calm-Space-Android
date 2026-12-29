@@ -155,10 +155,10 @@ describe('report fallback Admin Reports mein', () => {
       "q.not('message', 'ilike', CONTENT_REPORT_FALLBACK_PATTERN)");
     expect(badges).toContain(
       "q.ilike('message', CONTENT_REPORT_FALLBACK_PATTERN)");
-    expect(read('components/PanelTabBar.tsx'))
+    expect(read('components/FixedTabBar.tsx'))
       .toContain('badge: helpCount + reportCount');
     expect(read('src/features/admin/screens/AdminHomeScreen.tsx'))
-      .toContain('badge: helpCount + reportCount');
+      .not.toContain('<GlassTabBar');
   });
 
   it('submitReport fallback ek hi builder se bane', () => {

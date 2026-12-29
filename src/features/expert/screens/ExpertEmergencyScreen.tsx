@@ -13,7 +13,6 @@ import { isEmergencyLocationOwner, shareEmergencyLocation, type EmergencyLocatio
 import { callHelpline } from '@/lib/callHelpline';
 import CrisisHelplines from '@/components/CrisisHelplines';
 import { Alert } from '@/lib/appAlert';
-import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 
 
@@ -411,7 +410,6 @@ export default function Emergency() {
       </TouchableOpacity>
     </ScrollView>
 
-      <PanelTabBar panel="expert" active="sos" />
 
       <PermissionRationaleModal
         isVisible={isRationaleVisible}

@@ -19,6 +19,7 @@ import { subscribeProfileTypeChange } from '@/lib/adminRoleSwitch';
 import toastConfig from '@/components/CustomToast';
 import AppAlertHost from '@/components/AppAlertHost';
 import OfflineBanner from '@/components/OfflineBanner';
+import { FixedTabBar } from '@/components/FixedTabBar';
 import AppUpdateGate from '@/components/AppUpdateGate';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import Toast from 'react-native-toast-message';
@@ -444,6 +445,10 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         <Stack.Screen name="student/(wellbeing)/doodle" options={{ animation: 'none', gestureEnabled: false }} />
         <Stack.Screen name="expert/(wellbeing)/doodle" options={{ animation: 'none', gestureEnabled: false }} />
       </Stack>
+      {/* Ek hi fixed tab bar: screen badalne par naya nahi khulta,
+          sirf bubble slide hota hai (Varun, 29 Dec 2026). Gate
+          overlays iske upar rehte hain. */}
+      <FixedTabBar />
       {decision.action !== 'allow' && (
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#F1E7FA' }} />
       )}

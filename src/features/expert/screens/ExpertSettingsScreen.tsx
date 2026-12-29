@@ -23,7 +23,6 @@ import { DeleteAccountGate } from '@/components/settings/DeleteAccountGate';
 import { exportMyData } from '@/lib/dataExport';
 import { isValidProfilePhotoIndex } from '@/lib/profilePhotoStorage';
 import { Alert } from '@/lib/appAlert';
-import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
@@ -202,7 +201,6 @@ export default function ExpertSetting() {
         onExport={async () => { if (currentUserId) await exportMyData(currentUserId, safeProfile); }}
         onConfirmed={() => { void performDeleteAccount(); }}
       />
-      <PanelTabBar panel="expert" active="settings" />
     </LinearGradient>
   );
 }

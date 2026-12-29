@@ -29,9 +29,9 @@ describe('moderation location + help tabs 2026-12-26', () => {
   it('Help message aaye to Moderation tab par red-dot number, Settings par nahi', () => {
     const home = read('src/features/admin/screens/AdminHomeScreen.tsx');
     expect(home).toContain("label: 'Moderation'");
-    expect(home).toContain('badge: helpCount + reportCount');
+    expect(home).not.toContain('<GlassTabBar');
     expect(home).not.toContain("label: 'Settings', icon: 'settings', active: false, badge:");
-    const bar = read('components/PanelTabBar.tsx');
+    const bar = read('components/FixedTabBar.tsx');
     expect(bar).toContain("label: 'Moderation'");
     expect(bar).toContain('badge: helpCount + reportCount');
     expect(bar).not.toContain("label: 'Settings', icon: 'settings', active: active === 'settings', badge:");

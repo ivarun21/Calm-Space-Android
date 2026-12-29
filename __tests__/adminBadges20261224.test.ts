@@ -26,12 +26,12 @@ describe('admin badges 2026-12-24', () => {
     expect(hook).toContain("event: '*', schema: 'public', table: 'student_locations'");
   });
 
-  it('Moderation tab par help number: home bar aur PanelTabBar dono me', () => {
+  it('Moderation tab par help number: fixed bar me', () => {
     const home = read('src/features/admin/screens/AdminHomeScreen.tsx');
     expect(home).toContain('useAdminBadges');
-    expect(home).toContain("badge: helpCount + reportCount");
-    const bar = read('components/PanelTabBar.tsx');
-    expect(bar).toContain("panel === 'admin'");
+    expect(home).not.toContain('<GlassTabBar');
+    const bar = read('components/FixedTabBar.tsx');
+    expect(bar).toContain("route?.panel === 'admin'");
     expect(bar).toContain('badge: helpCount + reportCount');
     // Settings tab par ab badge nahi (Help Moderation me gaya).
     expect(bar).not.toContain("label: 'Settings', icon: 'settings', active: active === 'settings', badge:");

@@ -5,17 +5,20 @@ const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
 
 describe('SOS + Settings par tab bar, back button nahi (sab panel)', () => {
   const screens: [string, string][] = [
-    ['src/features/student/screens/StudentEmergencyScreen.tsx', 'panel="student" active="sos"'],
-    ['src/features/student/screens/StudentSettingsScreen.tsx', 'panel="student" active="settings"'],
-    ['src/features/expert/screens/ExpertEmergencyScreen.tsx', 'panel="expert" active="sos"'],
-    ['src/features/expert/screens/ExpertSettingsScreen.tsx', 'panel="expert" active="settings"'],
-    ['src/features/admin/screens/AdminLocationScreen.tsx', 'panel="admin" active="sos"'],
-    ['src/features/admin/screens/AdminSettingsScreen.tsx', 'panel="admin" active="settings"'],
+    ['src/features/student/screens/StudentEmergencyScreen.tsx', "'/student/emergency'"],
+    ['src/features/student/screens/StudentSettingsScreen.tsx', "'/student/student-setting'"],
+    ['src/features/expert/screens/ExpertEmergencyScreen.tsx', "'/expert/emergency'"],
+    ['src/features/expert/screens/ExpertSettingsScreen.tsx', "'/expert/expert-setting'"],
+    ['src/features/admin/screens/AdminLocationScreen.tsx', "'/admin/location'"],
+    ['src/features/admin/screens/AdminSettingsScreen.tsx', "'/admin/admin-setting'"],
   ];
 
-  it.each(screens)('%s mein PanelTabBar hai, BackButton nahi', (file, marker) => {
+  it.each(screens)('%s par fixed tab bar hai, BackButton nahi', (file, marker) => {
     const screen = read(file);
-    expect(screen).toContain(marker);
+    // Bar ek hi hai root layout mein; screen mein alag bar nahi,
+    // route fixed bar wali list mein hai.
+    expect(screen).not.toContain('PanelTabBar');
+    expect(read('lib/tabBarRoute.ts')).toContain(marker);
     expect(screen).not.toContain('BackButton');
     expect(screen).toContain('GLASS_TAB_BAR_SPACE');
   });
@@ -35,9 +38,9 @@ describe('SOS + Settings par tab bar, back button nahi (sab panel)', () => {
     expect(read('src/features/student/screens/StudentHomeScreen.tsx')).toContain('params.tab');
     expect(read('src/features/expert/screens/ExpertHomeScreen.tsx')).toContain('tabParam');
     expect(read('src/features/admin/screens/AdminHomeScreen.tsx')).toContain("tabParam === 'community'");
-    const bar = read('components/PanelTabBar.tsx');
-    expect(bar).toContain('/student/student-home?tab=mood');
-    expect(bar).toContain('/expert/expert-home?tab=community');
-    expect(bar).toContain('/admin/admin-home?tab=logs');
+    const bar = read('components/FixedTabBar.tsx');
+    expect(bar).toContain('homeTab');
+    expect(bar).toContain("goHomeTab('/expert/expert-home', 'community')");
+    expect(bar).toContain("goHomeTab('/admin/admin-home', 'logs')");
   });
 });

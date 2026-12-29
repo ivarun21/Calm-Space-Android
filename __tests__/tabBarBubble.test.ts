@@ -35,8 +35,8 @@ describe('glass tab bar bubble', () => {
 
   it('student home uses the same shared bar as every panel', () => {
     const student = read('src/features/student/screens/StudentHomeScreen.tsx');
-    expect(student).toContain("import { GlassTabBar } from '@/components/GlassTabBar';");
-    expect(student).toContain('<GlassTabBar');
+    expect(student).not.toContain('<GlassTabBar');
+    expect(read('components/FixedTabBar.tsx')).toContain('<GlassTabBar');
     expect(student).not.toContain('BlurView');
   });
 

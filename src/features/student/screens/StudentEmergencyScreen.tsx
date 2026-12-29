@@ -13,7 +13,6 @@ import { shareEmergencyLocation, type EmergencyLocationShareResult } from '@/lib
 import { callHelpline } from '@/lib/callHelpline';
 import CrisisHelplines from '@/components/CrisisHelplines';
 import { Alert } from '@/lib/appAlert';
-import { PanelTabBar } from '@/components/PanelTabBar';
 import { GLASS_TAB_BAR_SPACE } from '@/components/GlassTabBar';
 import { topSafePadding } from '@/lib/topSafePadding';
 
@@ -236,7 +235,6 @@ export default function Emergency() {
         ))}
       </ScrollView>
 
-      <PanelTabBar panel="student" active="sos" isPeer={profile?.type === 'PEER'} />
 
       <PermissionRationaleModal
         isVisible={isRationaleVisible}

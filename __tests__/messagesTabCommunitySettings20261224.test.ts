@@ -12,30 +12,29 @@ const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
 // button nahi hai, wahan tab hi ekmatra rasta hai, woh rehta hai.
 describe('messages tab community/settings 2026-12-24', () => {
   it('Student Community (BuddyConnect) tab bar me Messages nahi', () => {
-    const src = read('src/features/student/screens/BuddyConnectScreen.tsx');
-    expect(src).not.toContain("key: 'messages'");
+    const src = read('components/FixedTabBar.tsx');
+    expect(src).not.toContain("key: 'messages', label: 'Messages', icon: 'chatbubbles',\n        active: active === 'messages', badge: unreadMessages,\n        onPress: active === 'messages' ? () => {} : goScreen('/student/message'");
     expect(src).toContain("key: 'community'");
     expect(src).toContain("key: 'setting'");
   });
 
-  it('PanelTabBar: Student/Expert me Messages nahi, Admin me hai', () => {
-    const bar = read('components/PanelTabBar.tsx');
-    expect(bar).not.toContain("go('/student/message')");
-    expect(bar).not.toContain("go('/expert/consultation')");
-    expect(bar).toContain("go('/admin/message')");
+  it('FixedTabBar: Student/Expert me Messages nahi, Admin me hai', () => {
+    const bar = read('components/FixedTabBar.tsx');
+    expect(bar).not.toContain("'/student/message'");
+    expect(bar).not.toContain("'/expert/consultation'");
+    expect(bar).toContain("goScreen('/admin/message'");
     // Settings/Community tabs waisi hi rehti hain.
-    expect(bar).toContain("go('/student/buddy-connect')");
-    expect(bar).toContain("go('/expert/expert-setting')");
-    expect(bar).toContain("go('/admin/admin-setting')");
+    expect(bar).toContain("'/student/buddy-connect'");
+    expect(bar).toContain("'/expert/expert-setting'");
+    expect(bar).toContain("'/admin/admin-setting'");
   });
 
-  it('Student/Expert Settings screens PanelTabBar hi use karti hain', () => {
-    expect(read('src/features/student/screens/StudentSettingsScreen.tsx'))
-      .toContain('<PanelTabBar panel="student" active="settings"');
-    expect(read('src/features/expert/screens/ExpertSettingsScreen.tsx'))
-      .toContain('<PanelTabBar panel="expert" active="settings" />');
-    expect(read('src/features/admin/screens/AdminSettingsScreen.tsx'))
-      .toContain('<PanelTabBar panel="admin" active="settings" />');
+  it('Settings screens par wahi ek fixed tab bar hai', () => {
+    const routes = read('lib/tabBarRoute.ts');
+    expect(routes).toContain("'/student/student-setting'");
+    expect(routes).toContain("'/expert/expert-setting'");
+    expect(routes).toContain("'/admin/admin-setting'");
+    expect(read('app/_layout.tsx')).toContain('<FixedTabBar />');
   });
 
   it('home wale Messages/Consultations button badge ke saath rehte hain', () => {

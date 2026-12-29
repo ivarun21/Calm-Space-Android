@@ -7,7 +7,6 @@ import { Image, ScrollView, Text, TouchableOpacity, View, useWindowDimensions } 
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppIcon, type AppIconName } from '@/components/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
-import { GlassTabBar } from '@/components/GlassTabBar';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/Colors';
@@ -98,7 +97,7 @@ export default function StudentHome() {
 
   const { session } = useAuth();
   const unreadMessages = useUnreadMessageCount();
-  const { communityBadge, markCommunitySeen } = useCommunityBadge(session?.user.id);
+  const { markCommunitySeen } = useCommunityBadge(session?.user.id);
   const { data: profile, isError: isProfileError, refetch: refetchProfile } = useProfile(session?.user.id);
   const entryGatesClear = useEntryGatesClear(session?.user.id);
   const homeReadyForMood = entryGatesClear && !!profile && profile.id === session?.user.id;
@@ -422,15 +421,6 @@ export default function StudentHome() {
 
       {/* Shared glass pill tab bar with the sliding bubble, the
           same fixed bar as every other panel. */}
-      <GlassTabBar
-        items={[
-          { key: 'home', label: 'Home', icon: 'home', active: activeTab === 'home', onPress: () => setActiveTab('home') },
-          { key: 'mood', label: 'Stats', icon: 'bar-chart', active: activeTab === 'mood', onPress: () => setActiveTab('mood') },
-          { key: 'community', label: 'Community', icon: 'people', active: false, badge: communityBadge, onPress: () => { markCommunitySeen(); router.push('/student/buddy-connect'); } },
-          ...(profile?.type === 'PEER' ? [{ key: 'peer', label: 'Peer', icon: 'heart-outline' as const, active: activeTab === 'peer', onPress: () => setActiveTab('peer') }] : []),
-          { key: 'setting', label: 'Settings', icon: 'settings-outline', active: false, onPress: () => router.push(settingsRoute as never) },
-        ]}
-      />
 
       <MoodCheckInModal visible={moodModalVisible} onClose={() => setMoodModalVisible(false)}
         onSkip={() => { void dismissMoodPrompt(); }} onSelectMood={handleSelectMood}

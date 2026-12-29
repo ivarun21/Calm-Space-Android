@@ -13,12 +13,14 @@ const screens = [
 ];
 
 describe('emergency page tab bar', () => {
-  it.each(screens)('%s renders tab bar above the ScrollView, no back button', (file) => {
+  it.each(screens)('%s fixed tab bar ke saath, no back button', (file) => {
     const text = fs.readFileSync(path.join(root, file), 'utf8');
     const scrollClose = text.indexOf('</ScrollView>');
-    const tabBar = text.indexOf('<PanelTabBar');
     expect(scrollClose).toBeGreaterThan(-1);
-    expect(tabBar).toBeGreaterThan(scrollClose);
+    // Bar root layout mein fixed hai, screen ke andar alag nahi.
+    expect(text).not.toContain('PanelTabBar');
+    expect(fs.readFileSync(path.join(root, 'app/_layout.tsx'), 'utf8'))
+      .toContain('<FixedTabBar />');
     expect(text).not.toContain('BackButton');
     expect(text).not.toContain('accessibilityLabel="Go back"');
   });
