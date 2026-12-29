@@ -274,7 +274,27 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
   // asal chat khulegi, galat PIN par "Private" hi rahega. User
   // pehle se PIN page par ho to use beech mein mat badlo.
   useEffect(() => onPrivateKeyUnlockSettled((settledUserId) => {
-    if (settledUserId !== userId || modeRef.current !== 'clear') return;
+    if (settledUserId !== userId) return;
+    // PIN page pehle khul gaya ho aur peeche unlock se key
+    // database wali key se mil jaye (same key login, ya pehle
+    // PIN se band copy khul jaye) to PIN mat maango: page band
+    // karke Home (Varun, 29 Dec 2026). User PIN daalna shuru
+    // kar chuka ho to beech mein page nahi badlega.
+    if ((modeRef.current === 'restore' || modeRef.current === 'checking')
+      && !pinRef.current) {
+      void (async () => {
+        if (await getKeyRecoveryNeeded(userId)) return;
+        const open = await ownKeyMatchesPublished(userId)
+          && (await getOwnKeyPair(userId)) !== null;
+        if (open && !pinRef.current
+          && (modeRef.current === 'restore' || modeRef.current === 'checking')) {
+          saveClearCache();
+          setMode('clear');
+        }
+      })();
+      return;
+    }
+    if (modeRef.current !== 'clear') return;
     void (async () => {
       // Local flag milte hi PIN page turant, server check peeche.
       // Lekin PIN verify ho chuka ho (bind pending + key khuli)
@@ -312,7 +332,7 @@ export default function RecoveryPinGate({ userId, email, onClearChange, active =
       if (!open && !isPinVerified(userId) && modeRef.current === 'clear'
         && !(await isPinRestoreSkipped(userId))) setMode('restore');
     })();
-  }), [userId]);
+  }), [userId, saveClearCache]);
 
   // Background PIN save fail ho jaye to bhi PIN page wapas
   // nahi aata (Varun, 25 Dec 2026): PIN phone par rakha hai,

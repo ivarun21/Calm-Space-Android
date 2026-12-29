@@ -672,7 +672,15 @@ async function unlockPrivateDataInner(
     // naye password se band kar do, PIN dobara nahi aayega.
     const bindPending = await SecureStore
       .getItemAsync(pinBindPendingKey(userId)).catch(() => null);
-    if ((bindPending === '1' || isPinVerified(userId)) && !stale()
+    // PIN pehle verify ho chuka hai (recovery flag saaf hai) aur
+    // asal key database wali key se milti hai: naye password se
+    // band copy database mein set kar do, PIN har login par na
+    // aaye (Varun, 29 Dec 2026). Flag laga ho matlab password
+    // change/forgot ke baad PIN ek baar aana hai, tab auto-bind
+    // nahi hoga.
+    const recoveryNeeded = await getKeyRecoveryNeeded(userId);
+    if ((bindPending === '1' || isPinVerified(userId) || !recoveryNeeded)
+      && !stale()
       && await savePasswordKeyWrap(userId, stored, pair)) {
       await setKeyRecoveryNeeded(userId, false);
       pendingPasswordPair.delete(userId);
@@ -1237,6 +1245,11 @@ export async function reencryptPrivateDataForNewPassword(
   oldPassword: string,
   newPassword: string,
 ): Promise<void> {
+  // Password change ke baad agle login par Security PIN ek baar
+  // aayega, sahi PIN par nayi password wali key database mein
+  // set ho jayegi (Varun, 29 Dec 2026). Uske baad same password
+  // se login par PIN nahi aayega.
+  await markKeyRecoveryNeeded(userId);
   // Async derivation: the sync version froze the UI for seconds on
   // old phones while the password change looked stuck.
   const oldPair = await deriveKeyPairAsync(email, oldPassword);
