@@ -727,6 +727,7 @@ export default function ExpertChatPage() {
             {/* Messages Area */}
             <View style={styles.messagesArea}>
                 {chatBodyState === 'loading' ? (
+                null
                 ) : chatBodyState === 'error' ? (
                     <View style={styles.emptyContainer}>
                         <Text style={[styles.emptyTitle, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Could Not Load Messages</Text>
