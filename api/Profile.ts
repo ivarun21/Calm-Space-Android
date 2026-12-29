@@ -10,6 +10,7 @@ import { isAuthenticatedProfileOwner } from "@/lib/profileSafety";
 import { PUBLIC_PROFILE_COLUMNS } from "@/lib/publicProfiles";
 import { duplicateMessage } from "@/lib/accountSettings";
 import { deletionFailureMessage, isAccountGoneAfterDelete, isDeletionServiceMissing } from "@/lib/accountDeletion";
+import { normalizeLegacyProfile } from "@/lib/legacyProfileNormalize";
 
 // Hardening ke baad profiles ke gupt column (PIN hash, band key)
 // API se nahi milenge: select("*") chalega hi nahi. Hamesha ye
@@ -63,7 +64,7 @@ export const useProfile = (userId: string | null | undefined) => {
       const rpc = await supabase.rpc("get_my_profile");
       if (!rpc.error && Array.isArray(rpc.data) && rpc.data.length > 0
           && rpc.data[0]?.id === userId) {
-        return rpc.data[0] as Profile;
+        return normalizeLegacyProfile(rpc.data[0]) as Profile;
       }
       const { data, error } = await supabase
         .from("profiles")
@@ -75,7 +76,7 @@ export const useProfile = (userId: string | null | undefined) => {
         logger.error('Error fetching profile', error);
         throw new Error('Profile could not be loaded. Please try again.');
       }
-      return data as Profile;
+      return data ? normalizeLegacyProfile(data) as Profile : null;
     },
     enabled: !!userId,
     // Profile cache se turant: dobara kholne par network ka

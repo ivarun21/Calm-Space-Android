@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
-import { localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
+import { localDateString, normalizeSessionTime, normalizeSlotDate, overlapsExistingSlot } from '@/lib/bookingSlots';
 
 /** Default session times from 9:00 AM (50-minute slots, lunch skipped). */
 export const DEFAULT_SLOT_TIMES = [
@@ -48,9 +48,9 @@ export function planAutoSlots(input: {
     // the old whole-date skip so deleted slots never resurrect.
     if (!input.existingSlots && input.existingDates.has(dateString)) continue;
     const daySlots = (input.existingSlots ?? [])
-      .filter((row) => row.date === dateString);
+      .filter((row) => normalizeSlotDate(row.date) === dateString);
     const present = new Set(daySlots
-      .map((row) => String(row.start_time ?? '').slice(0, 5)));
+      .map((row) => normalizeSessionTime(row.start_time)?.slice(0, 5) ?? ''));
     for (const slot of DEFAULT_SLOT_TIMES) {
       // Exact start (covers legacy rows with no end_time) or any time
       // overlap with an existing/custom slot blocks the default.

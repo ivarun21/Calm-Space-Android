@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase';
 import { withNetworkTimeout } from '@/lib/networkTimeout';
 import { profileDetailsComplete, profileDetailsState } from '@/lib/profileDetailsGate';
 import { validateDateOfBirth, validatePhone } from '@/lib/validation';
+import { legacyProfilePatch } from '@/lib/legacyProfileNormalize';
 import { DateField } from '@/components/DateField';
 import {
   checkPhoneExists, checkRegistrationNumberExists, useUpdateProfileDetails,
@@ -49,6 +50,7 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
   const [missing, setMissing] = useState({
     registration: true, phone: true, dateOfBirth: true,
   });
+  const legacyPatchRef = useRef<ReturnType<typeof legacyProfilePatch>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { mutateAsync: updateDetailsMutate } = useUpdateProfileDetails();
@@ -56,7 +58,7 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
   // v4: purani details normalize karke ek baar save hoti hain,
   // isliye purana cached clear nahi chalega — har purana user
   // ek baar fresh check se guzrega, phir gate dobara nahi.
-  const completeKey = `calm.profileDetailsComplete.v5.${userId}`;
+  const completeKey = `calm.profileDetailsComplete.v6.${userId}`;
   const onClearChangeRef = useRef(onClearChange);
   useLayoutEffect(() => { onClearChangeRef.current = onClearChange; });
   useEffect(() => {
@@ -80,7 +82,7 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
         try {
           const { data, error: fetchError } = await withNetworkTimeout(
             supabase.from('profiles')
-              .select('registration_number, phone_number, date_of_birth')
+              .select('id, name, username, type, registration_number, course, phone_number, date_of_birth, email, profile_picture_index, bio')
               .eq('id', userId).maybeSingle(),
             8000, 'Profile details check',
           );
@@ -91,19 +93,29 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
             // Purani details database mein hain, bas format purana
             // hai: ek baar sahi format mein save kar do, phir ye
             // gate hamesha ke liye band (Varun, 28 Dec 2026).
+            // Purana user naye user jaisa: phone/reg/DOB ke saath
+            // username/faculty bhi naye format mein peeche save.
+            // Details complete hain, isliye save ka intezaar kabhi
+            // nahi — fail ho tab bhi gate band, data delete nahi.
+            const legacyPatch = legacyProfilePatch(data);
             if (state.needsNormalizationSave) {
-              // Details asal mein complete hain: format save fail
-              // ho jaye (linked record/trigger/network) tab bhi
-              // user gate par kabhi nahi atkega. Save peeche
-              // koshish bhar hai, aage badhna uspar nahi rukta.
-              try {
-                await withNetworkTimeout(updateDetailsMutate({
-                  id: userId,
-                  registrationNumber: state.registrationNumber,
-                  phoneNumber: state.phoneNumber,
-                  dateOfBirth: state.dateOfBirth,
-                }), 12000, 'Profile details save');
-              } catch { /* complete details par gate band hi rahega */ }
+              void withNetworkTimeout(updateDetailsMutate({
+                id: userId,
+                registrationNumber: state.registrationNumber,
+                phoneNumber: state.phoneNumber,
+                dateOfBirth: state.dateOfBirth,
+              }), 12000, 'Profile details save').catch(() => null);
+            }
+            // Username/faculty alag peeche: clash ho to bhi baaki
+            // normalize aur gate dono nahi rukenge.
+            const defaultsPatch = {
+              ...(legacyPatch.username ? { username: legacyPatch.username } : {}),
+              ...(legacyPatch.course ? { course: legacyPatch.course } : {}),
+            };
+            if (Object.keys(defaultsPatch).length) {
+              void withNetworkTimeout(updateDetailsMutate({
+                id: userId, ...defaultsPatch,
+              }), 12000, 'Profile defaults save').catch(() => null);
             }
             void AsyncStorage.setItem(completeKey, '1').catch(() => null);
             setMode('clear');
@@ -116,6 +128,7 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
           const savedPhoneCheck = validatePhone(state.phoneNumber);
           const savedPhoneValue = savedPhoneCheck.ok
             ? savedPhoneCheck.value : state.phoneNumber;
+          legacyPatchRef.current = legacyProfilePatch(data);
           setSavedRegistration(state.registrationNumber);
           setSavedPhone(savedPhoneValue);
           setSavedDateOfBirth(state.dateOfBirth);
@@ -214,6 +227,7 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
       } catch { /* save aage badhega */ }
       // Sirf badla hua field bhejo: bina badle registration
       // dobara bhejne se linked record/trigger save rok sakta hai.
+      const legacyDefaults = legacyPatchRef.current;
       const patch: Parameters<typeof updateDetailsMutate>[0] = { id: userId };
       if (reg !== savedRegistration) patch.registrationNumber = reg;
       if (phoneCheck.value !== savedPhone) patch.phoneNumber = phoneCheck.value;
@@ -228,7 +242,7 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
       if (!profileDetailsComplete(updated as never)) {
         const { data: fresh } = await withNetworkTimeout(
           supabase.from('profiles')
-            .select('registration_number, phone_number, date_of_birth')
+            .select('id, name, username, type, registration_number, course, phone_number, date_of_birth, email, profile_picture_index, bio')
             .eq('id', userId).maybeSingle(),
           8000, 'Profile details check',
         );
@@ -240,6 +254,13 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
       }
       void AsyncStorage.setItem(completeKey, '1').catch(() => null);
       setMode('clear');
+      const defaultsPatch = {
+        ...(legacyDefaults.username ? { username: legacyDefaults.username } : {}),
+        ...(legacyDefaults.course ? { course: legacyDefaults.course } : {}),
+      };
+      if (Object.keys(defaultsPatch).length) {
+        void updateDetailsMutate({ id: userId, ...defaultsPatch }).catch(() => null);
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : '';
       setError(/already used|already taken/i.test(message)

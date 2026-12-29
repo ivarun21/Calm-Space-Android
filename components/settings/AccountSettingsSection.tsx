@@ -16,6 +16,7 @@ import { Alert } from '@/lib/appAlert';
 import { isAdminAccountEmail } from '@/lib/adminRoleSwitch';
 import { AdminRoleSwitchSection } from '@/components/settings/AdminRoleSwitchSection';
 import { DateField } from '@/components/DateField';
+import { normalizeLegacyDob, normalizeLegacyPhone, normalizeLegacyUsername } from '@/lib/legacyProfileNormalize';
 
 const inputStyle = {
   borderWidth: 1, borderColor: '#E7E0F5', borderRadius: 28, paddingHorizontal: 16,
@@ -35,10 +36,8 @@ function facultyKeyFor(profile: Profile | null): string {
 }
 
 function dobForForm(profile: Profile | null): string {
-  const rawDob = profile?.date_of_birth
-    ? String(profile.date_of_birth).slice(0, 10) : '';
-  const parts = rawDob.split('-');
-  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : '';
+  const iso = normalizeLegacyDob(profile?.date_of_birth);
+  return iso ? iso.split('-').reverse().join('/') : '';
 }
 
 export function AccountSettingsSection({ profile, userId, section = 'all', hideHelpSos = false, lockedDetails = false, hideRoleSwitch = false, onSaved }: { profile: Profile | null; userId: string | null; section?: 'all' | 'edit' | 'prefs'; hideHelpSos?: boolean; lockedDetails?: boolean; hideRoleSwitch?: boolean; onSaved?: () => void | Promise<void> }) {
@@ -48,8 +47,8 @@ export function AccountSettingsSection({ profile, userId, section = 'all', hideH
   const updateDetails = useUpdateProfileDetails();
   const updateBio = useUpdateBio();
   const [phone, setPhone] = useState(
-    () => (profile?.phone_number ? String(profile.phone_number) : ''));
-  const [username, setUsername] = useState(() => profile?.username ?? '');
+    () => normalizeLegacyPhone(profile?.phone_number));
+  const [username, setUsername] = useState(() => normalizeLegacyUsername(profile?.username, profile?.id));
   const [faculty, setFaculty] = useState(() => facultyKeyFor(profile));
   const [showFaculty, setShowFaculty] = useState(false);
   const [dob, setDob] = useState(() => dobForForm(profile));
@@ -68,8 +67,8 @@ export function AccountSettingsSection({ profile, userId, section = 'all', hideH
   if (prevDetailsKey !== detailsKey) {
     setPrevDetailsKey(detailsKey);
     if (profile) {
-      setPhone(profile.phone_number ? String(profile.phone_number) : '');
-      setUsername(profile.username ?? '');
+      setPhone(normalizeLegacyPhone(profile.phone_number));
+      setUsername(normalizeLegacyUsername(profile.username, profile.id));
       setFaculty(facultyKeyFor(profile));
       setDob(dobForForm(profile));
     }
@@ -106,7 +105,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all', hideH
       if (bioChanged && !bioCheck.ok) problems.push(bioCheck.error);
 
       const cleanUsername = username.trim().toLowerCase().replace(/\s/g, '');
-      const ownUsername = (profile.username ?? '').toLowerCase();
+      const ownUsername = normalizeLegacyUsername(profile.username, profile.id);
       if (!isAdmin && cleanUsername !== ownUsername) {
         if (cleanUsername.length < 3 || cleanUsername.length > INPUT_LIMITS.username || !/^[a-z0-9][a-z0-9._]*$/.test(cleanUsername)) {
           problems.push('Username must be at least 3 characters with lowercase letters, numbers, dots or underscores.');
@@ -141,7 +140,7 @@ export function AccountSettingsSection({ profile, userId, section = 'all', hideH
       if (faculty && FACULTY[faculty as keyof typeof FACULTY] !== currentFacultyLabel) {
         patch.course = facultyCourseValue(faculty);
       }
-      const rawDob = profile.date_of_birth ? String(profile.date_of_birth).slice(0, 10) : '';
+      const rawDob = normalizeLegacyDob(profile.date_of_birth);
       if (dob.trim()) {
         const iso = dobToIso(dob.trim());
         if (!iso || iso > new Date().toISOString().slice(0, 10)) problems.push('Please pick your correct date of birth from the calendar.');

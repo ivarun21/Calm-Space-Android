@@ -13,7 +13,10 @@ export const motivationalQuoteNotificationIdKey = (userId: string) =>
 export const REMINDER_HOURS = [8, 11, 14, 16, 18, 20] as const;
 
 export function normalizePhone(value: string): string {
-  return value.replace(/[\s()-]/g, '').replace(/^\+91/, '');
+  const digits = value.replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
+  return digits;
 }
 export function isValidPhone(value: string): boolean {
   return /^[6-9]\d{9}$/.test(normalizePhone(value));
@@ -37,9 +40,9 @@ export function buildDataExport(parts: {
 
 /** Age in whole years from a DD/MM/YYYY date of birth, or null if invalid. */
 export function ageFromDob(dob: string, today = new Date()): number | null {
-  const parts = dob.split('/').map(Number);
-  if (parts.length !== 3 || parts.some((n) => !Number.isInteger(n))) return null;
-  const [day, month, year] = parts;
+  const iso = dobToIso(dob);
+  if (!iso) return null;
+  const [year, month, day] = iso.split('-').map(Number);
   const birth = new Date(year, month - 1, day);
   if (birth.getFullYear() !== year || birth.getMonth() !== month - 1 || birth.getDate() !== day) return null;
   let age = today.getFullYear() - year;
@@ -50,11 +53,15 @@ export function ageFromDob(dob: string, today = new Date()): number | null {
 }
 export const MINIMUM_REGISTRATION_AGE = 16;
 
-/** DD/MM/YYYY (form) -> YYYY-MM-DD (database). Null when invalid. */
+/** Form/purana DOB -> YYYY-MM-DD (database). Null when invalid. */
 export function dobToIso(dob: string): string | null {
-  const parts = dob.split('/').map(Number);
-  if (parts.length !== 3 || parts.some((n) => !Number.isInteger(n))) return null;
-  const [day, month, year] = parts;
+  const text = dob.trim();
+  const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(text);
+  const dmy = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text);
+  if (!iso && !dmy) return null;
+  const [day, month, year] = iso
+    ? [Number(iso[3]), Number(iso[2]), Number(iso[1])]
+    : [Number(dmy![1]), Number(dmy![2]), Number(dmy![3])];
   const birth = new Date(year, month - 1, day);
   if (birth.getFullYear() !== year || birth.getMonth() !== month - 1 || birth.getDate() !== day) return null;
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -71,4 +78,16 @@ export function duplicateMessage(error: unknown): string | null {
   if (text.includes('registration')) return 'This registration number is already used by another account.';
   if (text.includes('email')) return 'This email is already registered. Please log in instead.';
   return 'These details are already used by another account.';
+}
+
+/** Purani settings value naye default par: galat/khaali ho to
+ * notification on aur reminder ke naye 6 slot hi chalenge. */
+export function normalizeLegacyNotificationSetting(value: unknown): boolean {
+  if (typeof value === 'boolean') return value;
+  const text = String(value ?? '').trim().toLowerCase();
+  return !['0', 'false', 'off', 'no'].includes(text);
+}
+export function normalizeLegacyReminderHour(value: unknown): number {
+  const hour = Number(value);
+  return isValidReminderHour(hour) ? hour : REMINDER_HOURS[0];
 }

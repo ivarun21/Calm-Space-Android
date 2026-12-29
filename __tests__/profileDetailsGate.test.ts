@@ -77,8 +77,8 @@ describe('compulsory profile details gate', () => {
     expect(gate).toContain('{missing.phone && <>');
     expect(gate).toContain('{missing.dateOfBirth && <>');
     expect(gate).toContain('needsNormalizationSave');
-    expect(gate).toContain('profileDetailsComplete(updated)');
-    expect(gate).toContain('calm.profileDetailsComplete.v5.');
+    expect(gate).toContain('profileDetailsComplete(updated as never)');
+    expect(gate).toContain('calm.profileDetailsComplete.v6.');
     expect(gate).not.toContain('Please wait');
   });
 
@@ -119,11 +119,10 @@ describe('compulsory profile details gate', () => {
 describe('profile gate kabhi stuck nahi (29 Dec 2026)', () => {
   it('normalization save fail, check fail aur duplicate check fail gate nahi rokte', () => {
     const gate = read('components/ProfileDetailsGate.tsx');
-    expect(gate).toContain('complete details par gate band hi rahega');
+    expect(gate).toContain('fail ho tab bhi gate band');
     expect(gate).toContain('attempts >= 3');
     expect(gate).toContain('save aage badhega');
     expect(gate).toContain('Sirf badla hua field bhejo');
-    expect(gate).toContain("withNetworkTimeout(
-          updateDetailsMutate(patch), 15000");
+    expect(gate).toContain('updateDetailsMutate(patch), 15000');
   });
 });

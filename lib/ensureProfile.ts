@@ -12,6 +12,7 @@ import { facultyProfilePictureIndex, randomProfilePictureIndex } from '@/lib/pro
 import { isAccountNotFoundError } from '@/lib/userError';
 import { courseValueFromList } from '@/constants/courses';
 import { validateDateOfBirth } from '@/lib/validation';
+import { normalizeLegacyDob, normalizeLegacyName, normalizeLegacyPhone, normalizeLegacyRegistration, normalizeLegacyUsername } from '@/lib/legacyProfileNormalize';
 
 export type ProfileSeed = {
   id: string;
@@ -40,15 +41,14 @@ function text(value: unknown): string | null {
 }
 
 function digits(value: unknown): number | undefined {
-  const raw = typeof value === 'number' ? String(value) : text(value);
-  return raw && /^\d+$/.test(raw) ? Number(raw) : undefined;
+  const raw = normalizeLegacyRegistration(value);
+  return /^\d+$/.test(raw) ? Number(raw) : undefined;
 }
 
 function isoDob(value: unknown): string | undefined {
   const raw = text(value);
   if (!raw) return undefined;
-  const dmy = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  const iso = dmy ? `${dmy[3]}-${dmy[2]}-${dmy[1]}` : raw;
+  const iso = normalizeLegacyDob(raw);
   // Sirf asal calendar date aur sahi umar wali DOB hi save ho.
   return validateDateOfBirth(iso).ok ? iso : undefined;
 }
@@ -65,11 +65,8 @@ export function profileSeedFromUser(user: {
   const seed: ProfileSeed = {
     id: user.id,
     email: email.toLowerCase(),
-    name: text(meta.name) ?? 'User',
-    username: (() => {
-      const wanted = (text(meta.username) ?? '').toLowerCase().replace(/\s/g, '');
-      return /^[a-z0-9][a-z0-9._]{2,49}$/.test(wanted) ? wanted : `u_${user.id.slice(0, 8)}`;
-    })(),
+    name: normalizeLegacyName(meta.name),
+    username: normalizeLegacyUsername(meta.username, user.id),
     // Naya account hamesha STUDENT; peer/expert admin banata hai.
     type: 'STUDENT',
   };
@@ -80,7 +77,7 @@ export function profileSeedFromUser(user: {
   if (reg !== undefined && reg > 0 && Number.isSafeInteger(reg)) {
     seed.registration_number = reg;
   }
-  const phone = digits(meta.phone_number);
+  const phone = digits(normalizeLegacyPhone(meta.phone_number));
   if (phone !== undefined && /^[6-9]\d{9}$/.test(String(phone))) seed.phone_number = phone;
   // Course list me se hi ho, list ke bahar wala save nahi hoga.
   const course = courseValueFromList(text(meta.course));

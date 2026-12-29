@@ -66,8 +66,17 @@ export function isSlotWithinDay(startValue: unknown, endValue?: unknown): boolea
 }
 
 /** True for a Sunday YYYY-MM-DD (local calendar day, never UTC). */
+/** Purani slot date timestamp/DD-MM-YYYY ho to YYYY-MM-DD. */
+export function normalizeSlotDate(value: unknown): string {
+  const text = typeof value === 'string' ? value.trim() : '';
+  const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(text);
+  if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+  const dmy = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text);
+  return dmy ? `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}` : '';
+}
+
 export function isSundayDateString(date: string): boolean {
-  const [year, month, day] = date.split('-').map(Number);
+  const [year, month, day] = normalizeSlotDate(date).split('-').map(Number);
   if (!year || !month || !day) return false;
   return new Date(year, month - 1, day).getDay() === 0;
 }
@@ -78,7 +87,8 @@ export function isSundayDateString(date: string): boolean {
  * every calendar (student booking, expert schedule, peer schedule).
  */
 export function isBookableDate(date: string, now: Date = new Date()): boolean {
-  return date >= localDateString(now) && !isSundayDateString(date);
+  const normalized = normalizeSlotDate(date);
+  return !!normalized && normalized >= localDateString(now) && !isSundayDateString(normalized);
 }
 
 export function isBookedSlot(slot: BookableSlotLike): boolean {
@@ -99,7 +109,8 @@ export function filterBookableSlots<T extends BookableSlotLike>(
   now: Date = new Date(),
 ): T[] {
   const today = localDateString(now);
-  if (date < today || isSundayDateString(date)) return [];
+  const normalizedDate = normalizeSlotDate(date);
+  if (!normalizedDate || normalizedDate < today || isSundayDateString(normalizedDate)) return [];
   const nowTime = [now.getHours(), now.getMinutes(), now.getSeconds()]
     .map((part) => String(part).padStart(2, '0')).join(':');
   return slots.filter((slot) => {
@@ -108,7 +119,7 @@ export function filterBookableSlots<T extends BookableSlotLike>(
     if (slot.is_available === false || isBookedSlot(slot)) return false;
     const start = normalizeSessionTime(slot.start_time);
     if (!start || !isSlotWithinDay(slot.start_time, slot.end_time)) return false;
-    return date > today || start > nowTime;
+    return normalizedDate > today || start > nowTime;
   });
 }
 
@@ -125,9 +136,7 @@ export function filterVisibleScheduleSlots<
   T extends BookableSlotLike & { date?: unknown },
 >(slots: readonly T[], now: Date = new Date()): T[] {
   return slots.filter((slot) => {
-    if (typeof slot.date !== 'string' || !isBookableDate(slot.date, now)) {
-      return false;
-    }
+    if (!isBookableDate(normalizeSlotDate(slot.date), now)) return false;
     return isSlotWithinDay(slot.start_time, slot.end_time);
   });
 }

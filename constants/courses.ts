@@ -74,13 +74,16 @@ export function facultyLabel(course?: string | null): string | null {
  * value ya poora naam mile to database wali value do, warna null. */
 export function courseValueFromList(course?: string | null): string | null {
   if (!course) return null;
-  const raw = course.trim();
-  const key = raw.replace(/^FACULTY_OF_/i, '').toUpperCase();
+  // Purane accounts mein space, hyphen, chhote akshar ya
+  // "Faculty of ..." naam mil sakta hai; sab ek hi value bane.
+  const raw = course.trim().replace(/[\s-]+/g, '_').toUpperCase();
+  const key = raw.replace(/^FACULTY_OF_/, '');
   if (key in FACULTY) return FACULTY_COURSE_VALUE[key as keyof typeof FACULTY];
   const byValue = (Object.keys(FACULTY_COURSE_VALUE) as (keyof typeof FACULTY)[])
-    .find((k) => FACULTY_COURSE_VALUE[k] === raw.toUpperCase());
+    .find((k) => FACULTY_COURSE_VALUE[k] === raw);
   if (byValue) return FACULTY_COURSE_VALUE[byValue];
   const byName = (Object.keys(FACULTY) as (keyof typeof FACULTY)[])
-    .find((k) => FACULTY[k].toLowerCase() === raw.toLowerCase());
+    .find((k) => FACULTY[k].replace(/[\s-]+/g, '_').toUpperCase() === raw
+      || FACULTY_COURSE_VALUE[k].replace(/^FACULTY_OF_/, '') === key);
   return byName ? FACULTY_COURSE_VALUE[byName] : null;
 }
