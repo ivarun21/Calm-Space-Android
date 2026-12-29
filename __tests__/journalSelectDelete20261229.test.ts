@@ -20,3 +20,11 @@ describe('journal recent select mode', () => {
     expect(screen).toContain('journalEntriesKey(deleteUser)');
   });
 });
+
+describe('journal clear today', () => {
+  it('clear all only for today with confirm', () => {
+    expect(screen).toContain("Clear today's entry?");
+    expect(screen).toContain('selectedDate === getLocalDateKey() && journalText.trim().length > 0');
+    expect(screen).toContain('Other days will stay.');
+  });
+});

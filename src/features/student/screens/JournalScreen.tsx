@@ -522,6 +522,36 @@ export default function Journal() {
     }
   };
 
+  // Clear all sirf aaj ki typing/entry ke liye, confirm ke baad.
+  const clearTodayEntry = () => {
+    if (!journalText.trim()) return;
+    Alert.alert(
+      "Clear today's entry?",
+      "Today's journal text will be deleted. Other days will stay.",
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear all',
+          style: 'destructive',
+          onPress: () => {
+            const today = getLocalDateKey();
+            if (selectedDateRef.current === today) {
+              saveJournalText('');
+            } else if (userId) {
+              const next = journalEntriesRef.current.filter((e) => e.date !== today);
+              journalEntriesRef.current = next;
+              setJournalEntries(next);
+              pendingJournalSync.current.delete(today);
+              void AsyncStorage.setItem(journalEntriesKey(userId), JSON.stringify(next));
+              void AsyncStorage.setItem(journalStorageKey(userId, 'journal_text'), '');
+              void syncJournalDay(userId, today, '');
+            }
+          },
+        },
+      ],
+    );
+  };
+
   // Share button: khuli hui entry phone ke share se bhejo.
   const shareJournalEntry = async () => {
     const text = journalText.trim();
@@ -782,6 +812,13 @@ export default function Journal() {
               {listening ? 'Listening… tap to stop' : 'Speak to write'}
             </Text>
           </TouchableOpacity>
+          {selectedDate === getLocalDateKey() && journalText.trim().length > 0 && (
+            <TouchableOpacity onPress={clearTodayEntry}
+              accessibilityRole="button" accessibilityLabel="Clear all of today's journal entry"
+              style={{ minHeight: 48, paddingHorizontal: 16, borderRadius: 24, backgroundColor: '#FDECEA', alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: '#B3261E', fontWeight: '700', fontSize: 14 , flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Clear all</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity onPress={() => setVoiceLang(voiceLang === 'hi-IN' ? 'en-IN' : 'hi-IN')}
             accessibilityRole="button" accessibilityLabel="Voice language"
             style={{ minHeight: 48, paddingHorizontal: 16, borderRadius: 24, backgroundColor: '#EFE9FB', alignItems: 'center', justifyContent: 'center' }}>
