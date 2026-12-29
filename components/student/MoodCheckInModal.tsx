@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Text, View, KeyboardAvoidingView, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { Modal, Text, View, KeyboardAvoidingView, Platform, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { MoodGrid } from '@/components/student/MoodGrid';
 
 import { Alert } from '@/lib/appAlert';
@@ -164,7 +164,7 @@ export const MoodCheckInModal = ({
             <Text style={{ fontSize: 15, lineHeight: 21, color: '#4B4560', textAlign: 'center', marginBottom: 4 }} numberOfLines={2}>
               Tap a mood — it saves and closes by itself.
             </Text>
-            {isSubmitting && <ActivityIndicator size="small" color={'#5B4BC4'} accessibilityLabel="Saving mood" />}
+            
             <Pressable
               onPress={skipAndClose}
               accessibilityRole="button"

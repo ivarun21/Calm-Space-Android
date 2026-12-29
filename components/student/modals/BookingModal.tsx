@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActivityIndicator, Image, View, Text, TextInput, TouchableOpacity, Modal, ScrollView, StyleSheet } from 'react-native';
+import { Image, View, Text, TextInput, TouchableOpacity, Modal, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { profilePics } from '@/constants/ProfilePhotos';
@@ -464,7 +464,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 disabled={!selectedTime || (type === 'EXPERT' && !bookingMode) || booking}
                 accessibilityRole="button" accessibilityLabel="Send booking request"
                 accessibilityState={{ disabled: !selectedTime || (type === 'EXPERT' && !bookingMode) || booking, busy: booking }}>
-                {booking ? <ActivityIndicator color="#FFFFFF" accessibilityLabel="Booking session" />
+                {booking ? <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Booking...</Text>
                   : <Text style={[styles.confirmText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Send Request</Text>}
               </TouchableOpacity>
             </>)}
