@@ -627,7 +627,7 @@ export default function BuddyConnect() {
       />
 
       {/* Posts List */}
-      <FlatList
+      <FlatList updateCellsBatchingPeriod={16}
         data={visiblePosts}
         onEndReached={() => { if (hasNextPage) void fetchNextPage(); }}
         onEndReachedThreshold={0.5}
@@ -1022,7 +1022,7 @@ export default function BuddyConnect() {
               </View>
             )}
 
-            <FlatList
+            <FlatList removeClippedSubviews windowSize={7} maxToRenderPerBatch={8} updateCellsBatchingPeriod={16}
               data={visibleComments}
               keyboardShouldPersistTaps="handled"
               keyExtractor={(item) => item.id}

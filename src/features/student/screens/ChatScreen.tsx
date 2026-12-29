@@ -1194,7 +1194,7 @@ export default function Chat() {
       {/* Messages */}
       <View style={{ flex: 1 }}>
         <ChatFadeIn key={chatKey ?? 'chat'}>
-        <FlatList
+        <FlatList updateCellsBatchingPeriod={16}
           ref={flatListRef}
           data={chatListItems}
           renderItem={renderMessage}

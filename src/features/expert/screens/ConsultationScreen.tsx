@@ -695,7 +695,7 @@ export default function ConsultationPage() {
                         </View>
                     )
                 ) : (
-                    <FlatList
+                    <FlatList updateCellsBatchingPeriod={16}
                         data={visibleConversations}
                         renderItem={({ item }) => renderConversationItem({ item })}
                         keyExtractor={(item) => item.sender_id}

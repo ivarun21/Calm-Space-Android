@@ -399,7 +399,7 @@ export default function LearningSupport({ canUpload = false }: { canUpload?: boo
     </Text>
   </View>
 ) : (
-  <FlatList
+  <FlatList updateCellsBatchingPeriod={16}
     data={visibleResources}
     renderItem={renderResourceItem}
     keyExtractor={(item) => item.id}

@@ -20,7 +20,14 @@ const makeQueryClient = () =>
         refetchOnReconnect: true,
         // Screen cache se turant khulti hai; stale hone par
         // background me fresh data aa jata hai, bina spinner.
-        staleTime: 60_000,
+        // Buffer kam (Varun, 29 Dec 2026): 1 minute par har screen
+        // dobara network par jaati thi aur content badal-badal kar
+        // buffer lagta tha. 5 minute cache, screen khulne par
+        // dobara fetch nahi; realtime/internet wapas aane par
+        // fresh ho jata hai.
+        staleTime: 5 * 60_000,
+        refetchOnMount: false,
+        refetchOnWindowFocus: false,
         gcTime: 30 * 60_000,
       },
     },

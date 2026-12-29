@@ -655,7 +655,7 @@ export default function AdminHome() {
         </ScrollView>
       </KeepAliveTab>
       <KeepAliveTab active={moderationTab === 'posts'}>
-      <FlatList
+      <FlatList updateCellsBatchingPeriod={16}
         style={{ flex: 1 }}
         data={posts}
         keyExtractor={item => item.id}

@@ -751,7 +751,7 @@ export default function ExpertChatPage() {
                     </View>
                 ) : (
                     <ChatFadeIn key={chatKey ?? 'chat'}>
-                    <FlatList
+                    <FlatList updateCellsBatchingPeriod={16}
                         ref={flatListRef}
                         data={listItems}
                         renderItem={renderMessageItem}

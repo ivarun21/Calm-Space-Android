@@ -185,7 +185,7 @@ export default function NewChatScreen({ chatPathname = '/student/chat', expertCh
           </Text>
         </View>
       ) : (
-        <FlatList
+        <FlatList removeClippedSubviews windowSize={7} maxToRenderPerBatch={8} updateCellsBatchingPeriod={16}
           data={people}
           renderItem={renderPerson}
           keyExtractor={(item) => item.id}

@@ -875,7 +875,7 @@ Start a chat with New Chat. When someone messages you, it will appear here.
             </View>
           )
           ) : (
-            <FlatList
+            <FlatList updateCellsBatchingPeriod={16}
               data={filteredMessages}
               renderItem={renderReceivedMessage}
               keyExtractor={(item) => item.id}

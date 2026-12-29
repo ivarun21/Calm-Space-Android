@@ -831,7 +831,7 @@ export default function PeerClientsPage({ embedded = false }: { embedded?: boole
           )}
         </View>
       ) : (
-        <FlatList
+        <FlatList updateCellsBatchingPeriod={16}
           data={filteredClients}
           keyExtractor={(client) => String(client.id)}
           style={styles.scrollView}

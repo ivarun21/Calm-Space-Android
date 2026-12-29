@@ -2,8 +2,8 @@
 // Screen/modal/tab sab chhoti native animation use karte hain,
 // lambi ya JS-thread wali animation nahi (Varun, 29 Dec 2026).
 export const MOTION = {
-  screenMs: 160,
-  tabBubbleMs: 160,
-  tabScaleMs: 110,
+  screenMs: 100,
+  tabBubbleMs: 130,
+  tabScaleMs: 90,
   modal: 'fade',
 } as const;
