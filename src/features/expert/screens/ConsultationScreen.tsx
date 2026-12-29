@@ -27,6 +27,7 @@ import {
     isMessageVisibleAfterClear,
     parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
+import { fetchChatClearCutoffs, saveChatClear } from '@/lib/chatClearSync';
 import { resolveChatBodyState } from '@/lib/chatLoadState';
 import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -136,16 +137,8 @@ export default function ConsultationPage() {
     const partnerIdsKey = groupedConversations.map(c => c.sender_id).join(',');
 
     // Local-hide cutoffs for this account (same pattern as student inbox).
-    const loadClearCutoffs = useCallback(async (ownerId: string): Promise<Map<string, number>> => {
-        try {
-            const keys = (await AsyncStorage.getAllKeys())
-                .filter(key => key.startsWith(chatClearPrefix(ownerId)));
-            if (keys.length === 0) return new Map();
-            return parseChatClearCutoffs(ownerId, await AsyncStorage.multiGet(keys));
-        } catch {
-            return new Map();
-        }
-    }, []);
+    const loadClearCutoffs = useCallback(
+        (ownerId: string) => fetchChatClearCutoffs(ownerId), []);
 
     const loadMessagesData = useCallback(async (ownerId: string) => {
         try {
@@ -256,6 +249,7 @@ export default function ConsultationPage() {
         const stopRealtime = subscribeWithResubscribe(
             () => supabase
             .channel(uniqueChannelName(`expert_messages_${profile.id}`))
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_clears', filter: `owner_id=eq.${profile.id}` }, () => { void loadMessagesData(profile.id).then(applyMessages); })
             .on(
                 'postgres_changes',
                 {
@@ -382,15 +376,15 @@ export default function ConsultationPage() {
             : `${targets.length} conversations`;
         Alert.alert(clear ? 'Clear Chat' : all ? 'Delete All Chats' : 'Delete Chat',
             clear
-                ? 'Hide existing messages on this device? The other person keeps their messages. History may return on other devices or after reinstalling.'
-                : `Delete ${label} from this device? The other person keeps their messages. A new message will show the conversation again.`,
+                ? 'Hide existing messages on all your devices? The other person keeps their messages.'
+                : `Delete ${label} from your account on all your devices? The other person keeps their messages. A new message will show the conversation again.`,
             [{ text: 'Cancel', style: 'cancel' },
-             { text: clear ? 'Clear on this device' : all ? 'Delete All' : 'Delete', style: 'destructive', onPress: async () => {
+             { text: clear ? 'Clear chat' : all ? 'Delete All' : 'Delete', style: 'destructive', onPress: async () => {
                 try {
                     if (!profile?.id) return;
                     const cutoff = Date.now();
                     for (const target of targets) {
-                        await AsyncStorage.setItem(chatClearStorageKey(profile.id, target.senderId), String(cutoff));
+                        await saveChatClear(profile.id, target.senderId, cutoff);
                     }
                     setClearCutoffs(previous => {
                         const next = new Map(previous);
@@ -400,9 +394,9 @@ export default function ConsultationPage() {
                     setSelectedIds([]);
                     setIsSelectMode(false);
                     if (clear) {
-                        Alert.alert('Chat cleared', 'Previous messages are hidden on this device only.');
+                        Alert.alert('Chat cleared', 'Previous messages are hidden on all your devices.');
                     } else {
-                        Alert.alert('Deleted', 'Conversation(s) deleted from this device.');
+                        Alert.alert('Deleted', 'Conversation(s) deleted from your account.');
                     }
                 } catch {
                     Alert.alert(clear ? 'Unable to clear chat' : 'Error',

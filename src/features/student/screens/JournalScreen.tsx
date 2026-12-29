@@ -50,6 +50,22 @@ const formatDateKey = (key: string) => {
 
 type GratitudeEntry = { id: string; date: string; items: string[]; timestamp: string };
 
+
+const knownRemoteKey = (userId: string) => `journalKnownRemote:${userId}`;
+type KnownRemote = { journal: Record<string,string>; gratitude: Record<string,string> };
+async function loadKnownRemote(userId: string): Promise<KnownRemote> {
+  try { const raw = await AsyncStorage.getItem(knownRemoteKey(userId));
+    const parsed = raw ? JSON.parse(raw) : null;
+    return { journal: parsed?.journal ?? {}, gratitude: parsed?.gratitude ?? {} };
+  } catch { return { journal: {}, gratitude: {} }; }
+}
+async function saveKnownRemote(userId: string, remote: { journal: {date:string;updatedAt:string}[]; gratitude: {date:string;timestamp:string}[] }) {
+  const known: KnownRemote = { journal: {}, gratitude: {} };
+  remote.journal.forEach((e) => { known.journal[e.date] = e.updatedAt; });
+  remote.gratitude.forEach((e) => { known.gratitude[e.date] = e.timestamp; });
+  await AsyncStorage.setItem(knownRemoteKey(userId), JSON.stringify(known)).catch(() => {});
+}
+
 export default function Journal() {
   const keyboardInset = useKeyboardComposerInset();
   useScreenCaptureProtection('journal');
@@ -178,10 +194,12 @@ export default function Journal() {
         if (!active || activeUserRef.current !== userId) return;
         // Merge against the latest on-screen copy, not the load-time
         // snapshot, so typing during the fetch is never overwritten.
+        const known = remote ? await loadKnownRemote(userId) : { journal: {}, gratitude: {} };
         const entries = remote
-          ? mergeJournalEntries(journalEntriesRef.current, remote.journal) : journalEntriesRef.current;
+          ? mergeJournalEntries(journalEntriesRef.current, remote.journal, known.journal) : journalEntriesRef.current;
         const mergedGratitude = remote
-          ? mergeGratitudeEntries(gratitudeEntriesRef.current, remote.gratitude) : gratitudeEntriesRef.current;
+          ? mergeGratitudeEntries(gratitudeEntriesRef.current, remote.gratitude, known.gratitude) : gratitudeEntriesRef.current;
+        if (remote) void saveKnownRemote(userId, remote);
         journalEntriesRef.current = entries;
         gratitudeEntriesRef.current = mergedGratitude;
         setJournalEntries(entries);
@@ -266,8 +284,10 @@ export default function Journal() {
       try {
         const remote = await withNetworkTimeout(fetchRemoteJournal(userId), 10_000, 'Loading journal');
         if (!active || activeUserRef.current !== userId) return;
-        const entries = mergeJournalEntries(journalEntriesRef.current, remote.journal);
-        const mergedGratitude = mergeGratitudeEntries(gratitudeEntriesRef.current, remote.gratitude);
+        const known = await loadKnownRemote(userId);
+        const entries = mergeJournalEntries(journalEntriesRef.current, remote.journal, known.journal);
+        const mergedGratitude = mergeGratitudeEntries(gratitudeEntriesRef.current, remote.gratitude, known.gratitude);
+        void saveKnownRemote(userId, remote);
         journalEntriesRef.current = entries;
         gratitudeEntriesRef.current = mergedGratitude;
         setJournalEntries(entries);

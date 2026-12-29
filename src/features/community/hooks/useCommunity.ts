@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { supabase, SUPABASE_URL } from '@/lib/supabase';
 import { recordAudit } from '@/lib/integrity';
@@ -103,6 +103,17 @@ export const useCommunity = (userRegNo: string | undefined, enabled: boolean = t
   });
 
   const posts = mergePages(postPages?.pages ?? []);
+
+  // Kisi bhi phone/panel par post/comment delete ho to feed refresh.
+  useEffect(() => {
+    if (!viewerId) return;
+    const refresh = () => { void queryClient.invalidateQueries({ queryKey: ['community_posts', viewerId] }); };
+    const channel = supabase.channel(`community_delete_sync_${viewerId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'community_post' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'post_comment' }, refresh)
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [viewerId, queryClient]);
 
   const deletePost = async (postId: string): Promise<boolean> => {
     const viewer = viewerId;

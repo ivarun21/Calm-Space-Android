@@ -22,6 +22,7 @@ import {
   parseChatClearCutoff,
   isMessageVisibleAfterClear,
 } from '@/lib/chatClearStorage';
+import { fetchChatClearCutoff, saveChatClear } from '@/lib/chatClearSync';
 import { sendChatMessage } from '@/lib/sendChatMessage';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
@@ -493,11 +494,11 @@ export default function Chat() {
       // network roundtrip nahi (session local hai, RLS server par hai) —
       // wahi do extra roundtrip chat ko 1-2 second late karte the.
       const [clearRaw, storedCache] = await Promise.all([
-        AsyncStorage.getItem(chatClearStorageKey(owner, contact)),
+        fetchChatClearCutoff(owner, contact),
         cached.length > 0 ? Promise.resolve(cached)
           : loadCachedMessages(owner, contact),
       ]);
-      const cutoff = parseChatClearCutoff(clearRaw);
+      const cutoff = clearRaw;
       if (activeChatKeyRef.current !== key || clearInFlightRef.current === key) return;
       const visibleCache = storedCache.filter(message =>
         isMessageVisibleAfterClear(message, cutoff));
@@ -655,6 +656,7 @@ export default function Chat() {
     return subscribeWithResubscribe(
       () => supabase
         .channel(uniqueChannelName(`chat_messages_${owner}_${contact}`))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_clears', filter: `owner_id=eq.${owner}` }, () => { void loadChatMessages(); })
         .on('postgres_changes', {
           event: 'INSERT',
           schema: 'public',
@@ -991,11 +993,11 @@ export default function Chat() {
     setShowOptionsModal(false);
     Alert.alert(
       'Clear Chat',
-      'Hide existing messages on this device? The other person keeps their messages. History may return on other devices or after reinstalling.',
+      'Hide existing messages on all your devices? The other person keeps their messages.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Clear on this device',
+          text: 'Clear chat',
           style: 'destructive',
           onPress: async () => {
             if (clearInFlightRef.current || activeChatKeyRef.current !== key) return;
@@ -1011,7 +1013,7 @@ export default function Chat() {
               const previous = clearCutoffRef.current?.key === key
                 ? clearCutoffRef.current.cutoff ?? 0 : 0;
               const cutoff = Math.max(Date.now(), previous);
-              await AsyncStorage.setItem(chatClearStorageKey(owner, contact), String(cutoff));
+              await saveChatClear(owner, contact, cutoff);
               await clearCachedConversation(owner, contact);
 
               if (activeChatKeyRef.current !== key || activeAccountRef.current !== owner) return;
@@ -1020,7 +1022,7 @@ export default function Chat() {
               setChatMessages([]);
               setDisplayedChatKey(key);
               setShowOptionsModal(false);
-              Alert.alert('Chat cleared', 'Previous messages are hidden on this device only.');
+              Alert.alert('Chat cleared', 'Previous messages are hidden on all your devices.');
             } catch {
               if (activeChatKeyRef.current === key) {
                 Alert.alert('Unable to clear chat', 'Please try again.');

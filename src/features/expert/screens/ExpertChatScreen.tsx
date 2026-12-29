@@ -28,6 +28,7 @@ import {
     isMessageVisibleAfterClear,
     parseChatClearCutoff,
 } from '@/lib/chatClearStorage';
+import { fetchChatClearCutoff } from '@/lib/chatClearSync';
 import { FIELD_LIMITS, validateChatMessage } from '@/lib/validation';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
@@ -268,8 +269,7 @@ export default function ExpertChatPage() {
             // here too: cleared history must not reappear in this chat.
             let cutoff = clearCutoffRef.current;
             try {
-                cutoff = parseChatClearCutoff(
-                    await AsyncStorage.getItem(chatClearStorageKey(expertId, studentId)));
+                cutoff = await fetchChatClearCutoff(expertId, studentId);
                 clearCutoffRef.current = cutoff;
             } catch { /* keep the last known cutoff */ }
             if (!stillActive() || request !== requestNumber) return;

@@ -28,6 +28,7 @@ import {
   parseChatClearCutoff,
   parseChatClearCutoffs,
 } from '@/lib/chatClearStorage';
+import { fetchChatClearCutoffs, saveChatClear } from '@/lib/chatClearSync';
 import { Alert } from '@/lib/appAlert';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { resolveProfilePictureIndex } from '@/lib/chatAvatar';
@@ -112,17 +113,8 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
   }
 
   // Local-hide cutoffs (delete-chat / clear-chat) for this account.
-  const loadClearCutoffs = useCallback(async (ownerId: string): Promise<Map<string, number>> => {
-    try {
-      const keys = (await AsyncStorage.getAllKeys())
-        .filter(key => key.startsWith(chatClearPrefix(ownerId)));
-      if (keys.length === 0) return new Map();
-      const entries = await AsyncStorage.multiGet(keys);
-      return parseChatClearCutoffs(ownerId, entries);
-    } catch {
-      return new Map();
-    }
-    }, []);
+  const loadClearCutoffs = useCallback(
+    (ownerId: string) => fetchChatClearCutoffs(ownerId), []);
 
   // Load aliases for all participants
   const loadAliases = useCallback(async (participantIds: string[], sequence?: number) => {
@@ -345,6 +337,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
     const stopRealtime = subscribeWithResubscribe(
       () => supabase
       .channel(uniqueChannelName(`conversations_${profileId}`))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_clears', filter: `owner_id=eq.${profileId}` }, () => { void loadSentMessages(); })
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'messages',
         filter: `receiver_id=eq.${profileId}`,
@@ -443,7 +436,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
         const latest = Date.parse(latestAt);
         const cutoff = Math.max(Date.now(), previous,
           Number.isFinite(latest) ? latest : 0);
-        await AsyncStorage.setItem(key, String(cutoff));
+        await saveChatClear(owner, partnerId, cutoff);
       }
       if (owner !== activeAccountRef.current) return false;
       const deletedIds = new Set(partners.map(partner => partner.partnerId));
@@ -459,7 +452,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
     const selected = sentMessages.filter(msg => selectedMessages.includes(msg.sender_id));
     Alert.alert(
       allSelected ? 'Delete All Chats' : 'Delete Chats',
-      `Delete ${selected.length} conversation(s) from this device? The other person keeps their messages. A new message will show the conversation again.`,
+      `Delete ${selected.length} conversation(s) from your account on all your devices? The other person keeps their messages. A new message will show the conversation again.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -472,7 +465,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
             if (ok) {
               setSelectedMessages([]);
               setIsSelectMode(false);
-              Alert.alert('Deleted', 'Conversation(s) deleted from this device.');
+              Alert.alert('Deleted', 'Conversation(s) deleted from your account.');
             } else {
               Alert.alert('Error', 'Could not delete the conversation(s). Please try again.');
             }
@@ -488,18 +481,18 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
     const latest = sentMessages.find(msg => msg.sender_id === partnerId);
     Alert.alert(
       'Clear Chat',
-      'Hide existing messages on this device? The other person keeps their messages. History may return on other devices or after reinstalling.',
+      'Hide existing messages on all your devices? The other person keeps their messages.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Clear on this device',
+          text: 'Clear chat',
           style: 'destructive',
           onPress: async () => {
             const ok = await deleteConversationsLocally([
               { partnerId, latestAt: latest?.created_at ?? new Date().toISOString() },
             ]);
             if (ok) {
-              Alert.alert('Chat cleared', 'Previous messages are hidden on this device only.');
+              Alert.alert('Chat cleared', 'Previous messages are hidden on all your devices.');
             } else {
               Alert.alert('Unable to clear chat', 'Please try again.');
             }

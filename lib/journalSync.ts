@@ -95,9 +95,15 @@ export const fromGratitudeRow = (row: Partial<GratitudeRow>): GratitudeEntry | n
 export function mergeJournalEntries(
   local: readonly JournalEntry[],
   remote: readonly JournalEntry[],
+  knownRemote?: Readonly<Record<string, string>>,
 ): JournalEntry[] {
+  const remoteDates = new Set(remote.map((e) => e.date));
   const byDate = new Map<string, JournalEntry>();
   for (const entry of [...remote, ...local]) {
+    // Dusre phone par delete: pehle server par thi, ab nahi hai,
+    // aur local copy usse nayi nahi hai to wapas mat lao.
+    if (knownRemote?.[entry.date] && !remoteDates.has(entry.date) &&
+        entry.updatedAt <= knownRemote[entry.date]) continue;
     if (isLockedJournal(entry)) continue;
     const existing = byDate.get(entry.date);
     if (!existing || entry.updatedAt >= existing.updatedAt) byDate.set(entry.date, entry);
@@ -115,7 +121,11 @@ export function mergeJournalEntries(
 export function mergeGratitudeEntries(
   a: readonly GratitudeEntry[],
   b: readonly GratitudeEntry[],
+  knownRemote?: Readonly<Record<string, string>>,
 ): GratitudeEntry[] {
+  const remoteDates = new Set(b.map((e) => e.date));
+  a = a.filter((entry) => !(knownRemote?.[entry.date] &&
+    !remoteDates.has(entry.date) && entry.timestamp <= knownRemote[entry.date]));
   const stripLocked = (entries: readonly GratitudeEntry[]): GratitudeEntry[] =>
     entries
       .map((entry) => ({

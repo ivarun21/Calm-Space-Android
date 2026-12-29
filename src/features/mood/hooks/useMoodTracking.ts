@@ -147,6 +147,16 @@ export const useMoodTracking = (userId: string | undefined, userType: string = '
     refetchOnWindowFocus: true,
   });
 
+  // Dusre phone par mood delete/edit ho to yahan bhi turant refresh.
+  React.useEffect(() => {
+    if (!userId) return;
+    const channel = supabase.channel(`mood_delete_sync_${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'mood_entries', filter: `user_id=eq.${userId}` },
+        () => { void queryClient.invalidateQueries({ queryKey: ['mood_entries', userId] }); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [userId, queryClient]);
+
   // Internet wapas aate hi offline mood queue sync ho jati hai.
   React.useEffect(() => {
     if (!userId) return;
