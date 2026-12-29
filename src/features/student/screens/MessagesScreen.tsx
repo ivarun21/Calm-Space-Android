@@ -834,6 +834,7 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
         {/* My Messages View */}
         {filteredMessages.length === 0 ? (
           (authLoading || Boolean(signedInUserId)) && inboxBodyState === 'loading' ? (
+          null
           ) : (
             <View style={styles.emptyContainer}>
               {!authLoading && !signedInUserId ? (
