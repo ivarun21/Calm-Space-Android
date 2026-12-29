@@ -33,7 +33,6 @@ import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { resolveProfilePictureIndex } from '@/lib/chatAvatar';
 import { profilePics } from '@/constants/ProfilePhotos';
 import { resolveChatBodyState } from '@/lib/chatLoadState';
-import { ChatLoading } from '@/components/chat/ChatLoadingSkeleton';
 import { PostMenuSheet } from '@/components/PostMenuSheet';
 import { ChatNicknameModal } from '@/components/chat/ChatNicknameModal';
 import { promptBlock, promptReport } from '@/lib/reportPrompt';
@@ -835,7 +834,6 @@ export default function MessagesPage({ chatPathname = '/student/chat', newChatPa
         {/* My Messages View */}
         {filteredMessages.length === 0 ? (
           (authLoading || Boolean(signedInUserId)) && inboxBodyState === 'loading' ? (
-            <ChatLoading variant="inbox" />
           ) : (
             <View style={styles.emptyContainer}>
               {!authLoading && !signedInUserId ? (
