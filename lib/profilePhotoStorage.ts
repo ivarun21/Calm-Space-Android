@@ -139,7 +139,7 @@ export function stableProfilePictureIndex(
   count: number = PROFILE_PICTURE_COUNT,
 ): number {
   const remembered = userId ? lastKnownProfilePhoto.get(userId) : undefined;
-  if (remembered !== undefined && remembered < count) return remembered;
+  if (remembered !== undefined && isValidProfilePhotoIndex(remembered, count)) return remembered;
   let hash = 0;
   const seed = userId ?? course ?? 'calm';
   for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;

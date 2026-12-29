@@ -45,7 +45,8 @@ export const useGetProfileList = (user_type: string) => {
         throw new Error("Error fetching profiles");
       }
       return (data ?? []) as Profile[];
-    }
+    },
+    refetchOnWindowFocus: 'always',
   });
 };
 
@@ -86,6 +87,11 @@ export const useProfile = (userId: string | null | undefined) => {
     // ho to null 5 minute chipak jata tha aur asal Admin ko bhi
     // "Support Team access required" dikhta tha (29 Dec 2026).
     staleTime: (query) => (query.state.data ? 5 * 60 * 1000 : 0),
+    // Avatar/profile dusre device se badle to is device par purana
+    // cache na ruke: screen khulne aur app foreground aane par
+    // peeche fresh profile aa jata hai (Varun, 29 Dec 2026).
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
   });
 };
 
@@ -119,10 +125,19 @@ export const useUpdateProfilePicture = () => {
       return updatedProfile;
     },
 
-    onSuccess: async (_, variables) => {
-      await queryClient.invalidateQueries({
-        queryKey: ['profile', variables.id],
-      });
+    onSuccess: async (updatedProfile, variables) => {
+      // Database se confirmed row hi cache mein rakho, phir profile
+      // lists bhi fresh karo taaki har panel mein wahi avatar dikhe.
+      if (updatedProfile) {
+        queryClient.setQueryData(
+          ['profile', variables.id],
+          normalizeLegacyProfile(updatedProfile) as Profile,
+        );
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['profile', variables.id] }),
+        queryClient.invalidateQueries({ queryKey: ['profiles'] }),
+      ]);
       logger.info('Profile picture updated successfully');
     },
 

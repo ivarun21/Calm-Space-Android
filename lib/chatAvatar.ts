@@ -1,3 +1,5 @@
+import { isCustomAvatarIndex } from '@/lib/avatarCustom';
+
 // Chat avatar identity: the other person's real DP is the
 // profile_picture_index saved on their profile. Never invent a
 // photo from the role or a hash of the id — when no photo is
@@ -11,7 +13,7 @@ export function resolveProfilePictureIndex(
     : index;
   if (typeof value !== 'number' || !Number.isInteger(value)) return null;
   if (!Number.isInteger(count) || count <= 0) return null;
-  return value >= 0 && value < count ? value : null;
+  return isCustomAvatarIndex(value) || (value >= 0 && value < count) ? value : null;
 }
 
 export function initialsForName(name: string | null | undefined): string {

@@ -1,5 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { resolveProfilePictureIndex } from '@/lib/chatAvatar';
+import { isValidProfilePhotoIndex, rememberProfilePhotoIndex, stableProfilePictureIndex } from '@/lib/profilePhotoStorage';
 import {
   AVATAR_COLORS, AVATAR_EMOJIS, AVATAR_SUGGESTIONS,
   decodeCustomAvatar, emojiBackgroundIndex, encodeEmojiAvatar, encodeMonogramAvatar,
@@ -24,6 +26,17 @@ describe('avatar tab (reference defaults)', () => {
       .toMatchObject({ kind: 'monogram', font: 2, weight: '600', backgroundIndex: 7 });
     expect(decodeCustomAvatar(5)).toBeNull();
     expect(decodeCustomAvatar(99999)).toBeNull();
+  });
+  it('avatar database code har device/panel mein waisa hi khulta hai', () => {
+    const code = encodeEmojiAvatar(2, 8);
+    expect(isValidProfilePhotoIndex(code, 20)).toBe(true);
+    expect(resolveProfilePictureIndex(code, 20)).toBe(code);
+    rememberProfilePhotoIndex('avatar-sync-user', code);
+    expect(stableProfilePictureIndex('avatar-sync-user', null, 20)).toBe(code);
+    const profileApi = read('api/Profile.ts');
+    expect(profileApi).toContain('profile_picture_index: data.profilePictureIndex');
+    expect(profileApi).toContain("refetchOnWindowFocus: 'always'");
+    expect(read('src/providers/QueryProvider.tsx')).toContain("table: 'profiles'");
   });
   it('Edit Profile chooser mein Avatar tab hai, sab panel ek hi chooser', () => {
     const chooser = read('components/settings/ProfilePhotoChooser.tsx');

@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-
 import { PropsWithChildren, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
+import { supabase } from '@/lib/supabase';
+import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
 
 const makeQueryClient = () =>
   new QueryClient({
@@ -49,6 +51,27 @@ export default function QueryProvider({ children }: PropsWithChildren) {
   // React Native has no window focus: tell React Query the app is
   // "focused" again when it returns to the foreground, so stale
   // screens refresh instead of showing old data.
+  // Avatar/profile kisi dusre device se badle to database realtime
+  // se is device ka profile cache turant fresh ho jata hai. Ek hi
+  // subscription poori app ke liye hai (Varun, 29 Dec 2026).
+  useEffect(() => {
+    if (!userId) return;
+    const refreshProfile = () => {
+      void client.invalidateQueries({ queryKey: ['profile', userId] });
+      void client.invalidateQueries({ queryKey: ['profiles'] });
+    };
+    return subscribeWithResubscribe(
+      () => supabase
+        .channel(uniqueChannelName(`own_profile_sync_${userId}`))
+        .on('postgres_changes', {
+          event: 'UPDATE', schema: 'public', table: 'profiles',
+          filter: `id=eq.${userId}`,
+        }, refreshProfile),
+      (channel) => supabase.removeChannel(channel),
+      (status) => { if (status === 'SUBSCRIBED') refreshProfile(); },
+    );
+  }, [client, userId]);
+
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       focusManager.setFocused(state === 'active');
