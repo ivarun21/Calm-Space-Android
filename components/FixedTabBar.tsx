@@ -6,6 +6,8 @@ import { useAdminBadges } from '@/lib/useAdminBadges';
 import { useCommunityBadge } from '@/lib/useCommunityBadge';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from '@/api/Profile';
+import { useEffect, useRef } from 'react';
+import { registerTabSwipe } from '@/lib/tabSwipe';
 
 /**
  * Ek hi fixed tab bar poori app ke liye (Varun, 29 Dec 2026):
@@ -123,6 +125,28 @@ export function FixedTabBar() {
       },
     ];
   }
+
+  // Finger swipe se tab badle (Varun, 29 Dec 2026): sirf tab
+  // screens par, chat/message/emergency par kabhi nahi, taaki
+  // chat scroll se takraav na ho. Swipe par wahi onPress chalta
+  // hai jo tap par chalta hai, badge/routes same rehte hain.
+  const swipeItemsRef = useRef(items);
+  swipeItemsRef.current = items;
+  const swipeEnabled =
+    !!route && active !== 'messages' && active !== 'sos';
+  useEffect(() => {
+    if (!swipeEnabled) {
+      registerTabSwipe(null);
+      return;
+    }
+    registerTabSwipe((direction) => {
+      const tabs = swipeItemsRef.current;
+      const current = tabs.findIndex((item) => item.active);
+      const next = tabs[current + direction];
+      if (current >= 0 && next) next.onPress();
+    });
+    return () => registerTabSwipe(null);
+  }, [swipeEnabled, pathname, active]);
 
   // Bar kabhi unmount nahi hota: jin screens par bar nahi hai
   // wahan sirf chhupa rehta hai, bubble ki jagah yaad rehti hai.

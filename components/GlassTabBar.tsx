@@ -38,6 +38,76 @@ export const GLASS_TAB_BAR_SPACE = 104;
  * hai: sirf native-driver transform, koi extra blur nahi, taaki
  * purane phone par bhi smooth chale.
  */
+/**
+ * Selected tab ka icon halka sa uchhal kar bada hota hai
+ * (Varun, 29 Dec 2026). Sirf native-driver transform hai,
+ * purane phone par bhi halka rahega. Reduced motion par
+ * seedha bada dikhta hai, animation nahi.
+ */
+function AnimatedTabIcon({
+  item,
+  selected,
+  reducedMotion,
+}: {
+  item: GlassTabItem;
+  selected: boolean;
+  reducedMotion: boolean;
+}) {
+  const [scale] = useState(() => new Animated.Value(selected ? 1.12 : 1));
+  const [lift] = useState(() => new Animated.Value(selected ? -2 : 0));
+  const firstRef = useRef(true);
+  useEffect(() => {
+    if (firstRef.current) {
+      firstRef.current = false;
+      scale.setValue(selected ? 1.12 : 1);
+      lift.setValue(selected ? -2 : 0);
+      return;
+    }
+    if (reducedMotion) {
+      scale.setValue(selected ? 1.12 : 1);
+      lift.setValue(selected ? -2 : 0);
+      return;
+    }
+    Animated.parallel([
+      Animated.sequence([
+        Animated.timing(scale, {
+          toValue: selected ? 1.28 : 0.94,
+          duration: 110,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.spring(scale, {
+          toValue: selected ? 1.12 : 1,
+          friction: 6,
+          tension: 180,
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.spring(lift, {
+        toValue: selected ? -2 : 0,
+        friction: 7,
+        tension: 180,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [selected, reducedMotion, scale, lift]);
+  return (
+    <Animated.View
+      style={[
+        styles.iconWrap,
+        { transform: [{ scale }, { translateY: lift }] },
+      ]}
+    >
+      <Ionicons
+        name={item.icon}
+        size={22}
+        color={selected ? '#2E6BD8' : '#6E6A85'}
+      />
+      <UnreadBadge count={item.badge ?? 0} />
+    </Animated.View>
+  );
+}
+
 export function GlassTabBar({
   items,
   blurTarget,
@@ -216,7 +286,7 @@ export function GlassTabBar({
 
   return (
     <View
-      style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 12) }]}
+      style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 14) }]}
       pointerEvents="box-none"
     >
       <View style={styles.shadow}>
@@ -290,19 +360,11 @@ export function GlassTabBar({
                   accessibilityState={{ selected }}
                   style={styles.item}
                 >
-                  <View
-                    style={[
-                      styles.iconWrap,
-                      { transform: [{ scale: selected ? 1.12 : 1 }] },
-                    ]}
-                  >
-                    <Ionicons
-                      name={item.icon}
-                      size={22}
-                      color={selected ? '#2E6BD8' : '#6E6A85'}
-                    />
-                    <UnreadBadge count={item.badge ?? 0} />
-                  </View>
+                  <AnimatedTabIcon
+                    item={item}
+                    selected={selected}
+                    reducedMotion={reducedMotion}
+                  />
                   <Text
                     style={[styles.label, selected && styles.labelActive, { flexShrink: 1 }]}
                     numberOfLines={1}
@@ -328,7 +390,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingTop: 6,
     zIndex: 50,
     elevation: 8,
@@ -337,7 +399,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: '100%',
     maxWidth: 560,
-    borderRadius: 32,
+    borderRadius: 999,
     shadowColor: '#8B7AC8',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.22,
@@ -345,7 +407,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   bar: {
-    borderRadius: 32,
+    borderRadius: 999,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.65)',

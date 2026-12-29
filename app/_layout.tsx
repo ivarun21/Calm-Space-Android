@@ -5,7 +5,7 @@ import { useFonts } from 'expo-font';
 import { router, Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { useReducedMotion } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
-import { View, AppState, BackHandler, Text, TextInput, TouchableOpacity } from 'react-native';
+import { View, AppState, BackHandler, Dimensions, PanResponder, Text, TextInput, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import AppBackground from '@/components/AppBackground';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -43,6 +43,7 @@ import { startOtaUpdates } from '@/lib/ota';
 import { signOutCurrentSession } from '@/lib/sessionLogout';
 import { topSafePadding } from '@/lib/topSafePadding';
 import { MOTION } from '@/lib/motion';
+import { fireTabSwipe, hasTabSwipe, isTabSwipeMove, tabSwipeDirection } from '@/lib/tabSwipe';
 
 // Bright theme only: the app is designed for light pastel surfaces, so
 // text must stay deep plum even when the phone is in dark mode.
@@ -417,11 +418,29 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
     </LinearGradient>
   );
 
+  // Finger swipe se tab badle (Varun, 29 Dec 2026): sirf tab
+  // screens par handler register hota hai (FixedTabBar), chat
+  // par kabhi nahi. Upar-neeche scroll nahi chheen-ta, aur tab
+  // bar ke upar shuru hua drag bubble ka hi rehta hai.
+  const tabSwipeResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (event, gesture) =>
+        hasTabSwipe() &&
+        event.nativeEvent.pageY < Dimensions.get('window').height - 150 &&
+        isTabSwipeMove(gesture.dx, gesture.dy),
+      onPanResponderRelease: (_event, gesture) => {
+        const direction = tabSwipeDirection(gesture.dx, gesture.dy, gesture.vx);
+        if (direction !== 0) fireTabSwipe(direction);
+      },
+      onPanResponderTerminate: () => {},
+    }),
+  ).current;
+
   // The Stack stays mounted under an opaque overlay while the guard
   // decides: unmounting it would lose the navigation state the redirect
   // depends on, and the overlay keeps protected screens from flashing.
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1 }} {...tabSwipeResponder.panHandlers}>
       <AppBackground />
       <Stack screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'fade', animationDuration: MOTION.screenMs, gestureEnabled: true, contentStyle: { backgroundColor: '#F0E7FA' } }}>
         {/* Tab screens badalte hi turant aur saaf aati hain,
