@@ -24,20 +24,16 @@ export default function SupportPage() {
   // Typed as string[]: generated route types can narrow segments to
   // never[] on some machines, which breaks includes() checks below.
   const segments = useSegments() as string[];
-  // Shared by student, expert and admin areas. Absolute paths only:
-  // a relative './emergency' resolves inside the current route group
-  // (e.g. /student/(support)/emergency), which matches no route.
-  // Admin has no emergency/mood-playlists routes: its SOS is the
-  // student-locations screen and Learning lives under /admin, so an
-  // admin must never be sent to a student route (the role guard
-  // would bounce them out of the admin area).
+  // Shared by student, expert and admin areas. Absolute paths only.
+  // SOS lives in Settings, not on this shelf (Varun, 29 Dec 2026).
+  // Admin Learning lives under /admin, so an admin must never be
+  // sent to a student route (the role guard would bounce them out).
   const area = segments.includes('admin')
     ? 'admin'
     : segments.includes('expert') ? 'expert' : 'student';
   const openAreaRoute = (route: string) => {
     if (area === 'admin') {
-      const adminRoute = route === 'emergency' ? '/admin/location' : '/admin/learning';
-      router.push(adminRoute as Href);
+      router.push('/admin/learning' as Href);
       return;
     }
     router.push(`/${area}/${route}` as Href);
@@ -57,10 +53,7 @@ export default function SupportPage() {
             <SupportIcon name="library" label="E Library" />
             <Text style={[styles.supportButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>E Library</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.supportButton} onPress={() => openAreaRoute('emergency')} accessibilityRole="button" accessibilityLabel="SOS">
-            <SupportIcon name="sos" label="SOS" />
-            <Text style={[styles.supportButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>SOS</Text>
-          </TouchableOpacity>
+          <View style={{ flex: 1, maxWidth: 220, marginHorizontal: 10 }} />
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10, paddingHorizontal: 16 }}>
           <TouchableOpacity style={styles.supportButton} onPress={() => openAreaRoute('learning')} accessibilityRole="button" accessibilityLabel="Learning Support">
