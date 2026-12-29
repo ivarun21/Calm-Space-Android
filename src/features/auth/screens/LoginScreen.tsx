@@ -4,10 +4,9 @@ import { Colors } from '@/constants/Colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import SplashLogo from '@/components/SplashLogo';
-import AppLoadingScreen from '@/components/AppLoadingScreen';
 import { useRouter } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet, ActivityIndicator } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import Toast from 'react-native-toast-message';
 import { useAuth } from '@/providers/AuthProvider';
@@ -448,11 +447,6 @@ useEffect(() => {
     }
   }
 
-  // App khulte hi sirf ek loading screen (AppLoadingScreen):
-  // guard/MFA/PIN check par bhi wahi dikhti hai, koi text nahi.
-  if (loading || isRedirecting || isProfileLoading) {
-    return <AppLoadingScreen />;
-  }
 
   return (
     <LinearGradient colors={Colors.backgroundGradient} locations={Colors.backgroundGradientLocations} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.container}>
@@ -479,7 +473,7 @@ useEffect(() => {
             <Text style={[styles.forgotText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Forgot Password?</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.loginButton, isLoading && { opacity: 0.6 }]} onPress={signInWithEmail} disabled={isLoading} accessibilityRole="button" accessibilityLabel="Log-In" accessibilityState={{ disabled: isLoading, busy: isLoading }}>
-            {isLoading && <ActivityIndicator size="small" color="#FFFFFF" />}
+            
             <Text style={[styles.loginButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isLoading ? 'Logging in...' : 'Log-In'}</Text>
           </TouchableOpacity>
 

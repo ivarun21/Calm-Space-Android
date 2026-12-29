@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView,
+  BackHandler, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import Toast from 'react-native-toast-message';
@@ -50,8 +50,8 @@ function SubmitButton({ label, onPress, isLoading }: {
       accessibilityLabel={label}
       accessibilityState={{ disabled: isLoading, busy: isLoading }}
     >
-      {isLoading && <ActivityIndicator size="small" color="#FFFFFF" />}
-      <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isLoading ? 'Please wait...' : label}</Text>
+      
+      <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{isLoading ? 'Saving...' : label}</Text>
     </TouchableOpacity>
   );
 }
