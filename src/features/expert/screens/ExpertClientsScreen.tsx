@@ -666,7 +666,7 @@ export default function ExpertClientPage() {
       <View style={styles.sessionHeader}>
         <View style={[styles.sessionStatusBadge, { backgroundColor: getStatusColor(session.status) + '20' }]}>
           <Ionicons name={getStatusIcon(session.status)} size={15} color={getStatusColor(session.status)} />
-          <Text style={[styles.sessionStatusText, { color: getStatusColor(session.status) }]}>
+          <Text style={[styles.sessionStatusText, { color: getStatusColor(session.status) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>
             {bookingStatusLabel(session.status)}
           </Text>
         </View>
@@ -767,7 +767,7 @@ export default function ExpertClientPage() {
       {/* Action Buttons */}
       <View style={styles.actionButtons}>
         {session.status === 'pending' && (
-          <>
+          <View style={styles.actionRow}>
             <TouchableOpacity
               style={[styles.actionButton, styles.confirmButton, actionInFlightId === session.id && styles.disabledButton]}
               onPress={() => handleConfirm(session)}
@@ -775,7 +775,7 @@ export default function ExpertClientPage() {
               disabled={actionInFlightId === session.id}
               accessibilityState={{ disabled: actionInFlightId === session.id, busy: actionInFlightId === session.id }}
             >
-              <Ionicons name="checkmark-circle" size={20} color="#fff" />
+              <Ionicons name="checkmark-circle" size={20} color="#fff" style={{ flexShrink: 0 }} />
               <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Approve</Text>
             </TouchableOpacity>
 
@@ -786,14 +786,14 @@ export default function ExpertClientPage() {
               disabled={actionInFlightId === session.id}
               accessibilityState={{ disabled: actionInFlightId === session.id, busy: actionInFlightId === session.id }}
             >
-              <Ionicons name="close-circle" size={20} color="#fff" />
+              <Ionicons name="close-circle" size={20} color="#fff" style={{ flexShrink: 0 }} />
               <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Reject</Text>
             </TouchableOpacity>
-          </>
+          </View>
         )}
 
         {session.status === 'approved' && (
-          <>
+          <View style={styles.actionRow}>
             <TouchableOpacity
               style={[styles.actionButton, styles.confirmButton, actionInFlightId === session.id && styles.disabledButton]}
               onPress={() => handleComplete(session)}
@@ -801,7 +801,7 @@ export default function ExpertClientPage() {
               disabled={actionInFlightId === session.id}
               accessibilityState={{ disabled: actionInFlightId === session.id, busy: actionInFlightId === session.id }}
             >
-              <Ionicons name="checkmark-done" size={20} color="#fff" />
+              <Ionicons name="checkmark-done" size={20} color="#fff" style={{ flexShrink: 0 }} />
               <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Complete</Text>
             </TouchableOpacity>
 
@@ -812,10 +812,10 @@ export default function ExpertClientPage() {
               disabled={actionInFlightId === session.id}
               accessibilityState={{ disabled: actionInFlightId === session.id, busy: actionInFlightId === session.id }}
             >
-              <Ionicons name="close-circle" size={20} color="#fff" />
+              <Ionicons name="close-circle" size={20} color="#fff" style={{ flexShrink: 0 }} />
               <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Cancel</Text>
             </TouchableOpacity>
-          </>
+          </View>
         )}
 
         <TouchableOpacity
@@ -825,7 +825,7 @@ export default function ExpertClientPage() {
           disabled={actionInFlightId === session.id}
           accessibilityState={{ disabled: actionInFlightId === session.id, busy: actionInFlightId === session.id }}
         >
-          <Ionicons name="trash" size={20} color="#fff" />
+          <Ionicons name="trash" size={20} color="#fff" style={{ flexShrink: 0 }} />
           <Text style={[styles.actionButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Delete</Text>
         </TouchableOpacity>
       </View>
@@ -1161,6 +1161,7 @@ const styles = StyleSheet.create({
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 8,
   },
   patientDetail: {
@@ -1170,9 +1171,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   actionButtons: {
+    width: '100%',
+    flexDirection: 'column',
+    gap: 10,
+  },
+  actionRow: {
+    width: '100%',
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
     gap: 10,
   },
   chatButton: {
@@ -1251,16 +1256,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
   },
   sessionStatusBadge: {
+    flexShrink: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 24,
     alignSelf: 'flex-start',
   },
   chatIconButton: {
+    flexShrink: 0,
     width: 44,
     height: 44,
     alignItems: 'center',
@@ -1278,6 +1288,8 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   sessionStatusText: {
+    flexShrink: 1,
+    minWidth: 0,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -1377,6 +1389,7 @@ const styles = StyleSheet.create({
   },
   detailContent: {
     flex: 1,
+    minWidth: 0,
   },
   detailLabel: {
     fontSize: 13,
@@ -1398,12 +1411,13 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
-    minWidth: 104,
-    minHeight: 44,
+    minWidth: 0,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 12,
+    paddingHorizontal: 10,
     borderRadius: 20,
     gap: 6,
   },
@@ -1414,6 +1428,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#7A68C8',
   },
   deleteButton: {
+    flex: 0,
+    alignSelf: 'stretch',
     backgroundColor: '#AC909C',
   },
   disabledButton: {
@@ -1421,6 +1437,8 @@ const styles = StyleSheet.create({
   },
   actionButtonText: {
     flexShrink: 1,
+    minWidth: 0,
+    textAlign: 'center',
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
@@ -1434,9 +1452,11 @@ const styles = StyleSheet.create({
   },
   summaryCard: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: '#EFE9FB',
     borderRadius: 24,
     paddingVertical: 12,
+    paddingHorizontal: 4,
     alignItems: 'center',
   },
   summaryValue: {
@@ -1445,6 +1465,7 @@ const styles = StyleSheet.create({
     color: '#5B4BC4',
   },
   summaryLabel: {
+    maxWidth: '100%',
     fontSize: 12,
     color: '#5B4BC4',
     marginTop: 2,
