@@ -2,6 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
   filterBookableSlots,
+  filterVisibleScheduleSlots,
   isBookableDate,
   isSundayDateString,
 } from '@/lib/bookingSlots';
@@ -34,6 +35,27 @@ describe('calendar slot rules', () => {
       .toEqual(['09:00:00', '10:00:00']);
     expect(filterBookableSlots(slots, '2026-12-27', now)).toEqual([]);
     expect(filterBookableSlots(slots, '2026-12-19', now)).toEqual([]);
+  });
+
+  it('old account schedule hides legacy 8 AM, Sunday and past slots', () => {
+    const rows = [
+      { date: '2026-12-22', start_time: '08:00:00' },
+      { date: '2026-12-22', start_time: '8:30 AM' },
+      { date: '2026-12-22', start_time: '09:00:00' },
+      { date: '2026-12-27', start_time: '10:00:00' }, // Sunday
+      { date: '2026-12-19', start_time: '10:00:00' }, // past
+      { date: '2026-12-21', start_time: '09:00:00' }, // today, kept
+      { date: '2026-12-22', start_time: 'garbage' },
+    ];
+    expect(filterVisibleScheduleSlots(rows, now)
+      .map((s) => `${s.date} ${s.start_time}`))
+      .toEqual(['2026-12-22 09:00:00', '2026-12-21 09:00:00']);
+    const read = (...parts: string[]) =>
+      readFileSync(join(__dirname, '..', ...parts), 'utf8');
+    expect(read('src', 'features', 'student', 'screens', 'PeerScheduleScreen.tsx'))
+      .toContain('filterVisibleScheduleSlots');
+    expect(read('src', 'features', 'expert', 'screens', 'ExpertScheduleScreen.tsx'))
+      .toContain('filterVisibleScheduleSlots');
   });
 
   it('peer custom slot rejects Sunday and before-9 starts', () => {

@@ -10,7 +10,7 @@ import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, Te
 import { supabase } from '@/lib/supabase';
 import { useProfile } from '@/api/Profile';
 import { useAuth } from '@/providers/AuthProvider';
-import { formatSlotTime, isBookableDate, isBookedSlot, localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
+import { filterVisibleScheduleSlots, formatSlotTime, isBookableDate, isBookedSlot, localDateString, overlapsExistingSlot } from '@/lib/bookingSlots';
 import { ensureAutoSlots, markAutoSlotDateCleared } from '@/lib/autoSchedule';
 import { validateTimeOfDay } from '@/lib/validation';
 import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
@@ -145,7 +145,9 @@ export default function ExpertSchedulePage() {
 
       if (scheduleLoadSeq.current !== requestSeq) return { kind: 'stale' as const };
       const scheduleMap = new Map<string, TimeSlot[]>();
-      data.forEach((slot: TimeSlot) => {
+      // Purane account ke legacy 8 AM / Sunday / past slot kabhi
+      // na dikhen; sab slot 9:00 AM se (Varun, 29 Dec 2026).
+      filterVisibleScheduleSlots(data).forEach((slot: TimeSlot) => {
         const dateKey = slot.date;
         if (!scheduleMap.has(dateKey)) {
           scheduleMap.set(dateKey, []);
@@ -182,7 +184,7 @@ export default function ExpertSchedulePage() {
       const data = await fetchOwnSlots(profileId, registrationNumber, dateString, dateString);
 
       if (slotLoadSeq.current !== requestSeq) return { kind: 'stale' as const };
-      return { kind: 'ok' as const, requestSeq, data };
+      return { kind: 'ok' as const, requestSeq, data: filterVisibleScheduleSlots(data) };
     } catch (error) {
       if (slotLoadSeq.current !== requestSeq) return { kind: 'stale' as const };
       logger.error('Error loading slots:', error);

@@ -18,7 +18,7 @@ import {
   isBookedSlot,
   validateCustomSlot,
 } from '@/lib/peerScheduleSafety';
-import { formatSlotTime, isBookableDate } from '@/lib/bookingSlots';
+import { filterVisibleScheduleSlots, formatSlotTime, isBookableDate } from '@/lib/bookingSlots';
 import { validateTimeOfDay } from '@/lib/validation';
 import { Alert } from '@/lib/appAlert';
 import { subscribeWithResubscribe, uniqueChannelName } from '@/lib/realtimeChannel';
@@ -142,7 +142,9 @@ export default function PeerSchedule() {
       if (scheduleLoadSeq.current !== requestSeq) return null;
 
       const scheduleMap = new Map<string, TimeSlot[]>();
-      data?.forEach(slot => {
+      // Purane account ke legacy 8 AM / Sunday / past slot kabhi
+      // na dikhen; sab slot 9:00 AM se (Varun, 29 Dec 2026).
+      filterVisibleScheduleSlots(data ?? []).forEach(slot => {
         const dateKey = slot.date;
         if (!scheduleMap.has(dateKey)) {
           scheduleMap.set(dateKey, []);
@@ -233,7 +235,7 @@ export default function PeerSchedule() {
 
       if (error) throw error;
       if (slotLoadSeq.current !== requestSeq) return;
-      setSlots(data || []);
+      setSlots(filterVisibleScheduleSlots(data || []));
     } catch (error) {
       if (slotLoadSeq.current !== requestSeq) return;
       logger.error('Error loading slots:', error);

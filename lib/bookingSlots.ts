@@ -97,6 +97,27 @@ export function filterBookableSlots<T extends BookableSlotLike>(
   });
 }
 
+/**
+ * Slots shown on a provider's own schedule. Old accounts can still
+ * carry legacy 8 AM / Sunday / past-date rows in the database; those
+ * never show again (sab slot 9:00 AM se, Sunday/past band — Varun,
+ * 29 Dec 2026). Booked or not makes no difference here: a booked
+ * legacy session still shows in the clients/session list, just not
+ * as a schedule slot. Today's already-passed 9 AM+ slots stay, so
+ * the provider can still see/manage today's booked slots.
+ */
+export function filterVisibleScheduleSlots<
+  T extends BookableSlotLike & { date?: unknown },
+>(slots: readonly T[], now: Date = new Date()): T[] {
+  return slots.filter((slot) => {
+    if (typeof slot.date !== 'string' || !isBookableDate(slot.date, now)) {
+      return false;
+    }
+    const start = normalizeSessionTime(slot.start_time);
+    return Boolean(start && start >= SLOT_DAY_START);
+  });
+}
+
 /** True when [start,end) overlaps any existing slot (exact dup included). */
 export function overlapsExistingSlot(
   start: string,
