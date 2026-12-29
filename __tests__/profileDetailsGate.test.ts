@@ -140,3 +140,15 @@ describe('profile save fail fix (29 Dec 2026)', () => {
     expect(gate).toContain('Please check them and try again');
   });
 });
+
+describe('profile save session restore (29 Dec 2026)', () => {
+  it('backup restore/refresh pehle, expired sirf sab fail par', () => {
+    const api = read('api/Profile.ts');
+    expect(api).toContain('ensureProfileSession');
+    expect(api).toContain('readSessionBackup()');
+    expect(api).toContain('supabase.auth.setSession');
+    expect(api).toContain('supabase.auth.refreshSession');
+    expect(api).toContain('turant expired mat bolo');
+    expect(api).toContain('wahi save dobara try karo');
+  });
+});

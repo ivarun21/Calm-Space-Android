@@ -1,5 +1,8 @@
 import { supabase } from "@/lib/supabase";
-import { beginIntentionalSignOut } from "@/lib/sessionBackup";
+import {
+  beginIntentionalSignOut, isIntentionalSignOut, readSessionBackup,
+  saveSessionBackup,
+} from "@/lib/sessionBackup";
 import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout } from "@/lib/networkTimeout";
 import { Profile } from "@/types/Profile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -297,6 +300,48 @@ export const checkRegistrationNumberExists = async (regNo: string): Promise<bool
 };
 
 
+// Wajah (29 Dec 2026): AuthProvider screen par backup session
+// rakhta hai, lekin Supabase client ka asal session khaali ya
+// purana ho sakta hai. Save sirf getSession() dekhkar "session
+// expired" bol deta tha, backup restore/refresh try hi nahi
+// hota tha — isliye login hone par bhi Update Profile atakta
+// tha. Ab save se pehle backup se session wapas lagakar refresh
+// pakka karo; sirf woh bhi fail ho tab expired bolo. Koi
+// user/data delete nahi hota, sirf apna session taaza hota hai.
+const ensureProfileSession = async (userId: string): Promise<boolean> => {
+  const usable = (session: { user?: { id?: string }; expires_at?: number } | null) =>
+    !!session && isAuthenticatedProfileOwner(userId, session.user?.id)
+    && (!session.expires_at || session.expires_at * 1000 > Date.now() + 30_000);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+    if (usable(data.session)) return true;
+    if (!isIntentionalSignOut()) {
+      const backup = await readSessionBackup().catch(() => null);
+      if (backup && isAuthenticatedProfileOwner(userId, backup.user.id)) {
+        const restored = await supabase.auth.setSession({
+          access_token: backup.access_token,
+          refresh_token: backup.refresh_token,
+        }).catch(() => null);
+        if (usable(restored?.data.session ?? null)) return true;
+        const refreshed = await supabase.auth.refreshSession({
+          refresh_token: backup.refresh_token,
+        }).catch(() => null);
+        if (usable(refreshed?.data.session ?? null)) {
+          void saveSessionBackup(refreshed!.data.session!).catch(() => undefined);
+          return true;
+        }
+      } else if (data.session && isAuthenticatedProfileOwner(userId, data.session.user.id)) {
+        const refreshed = await supabase.auth.refreshSession().catch(() => null);
+        if (usable(refreshed?.data.session ?? null)) return true;
+      }
+    }
+    // AuthProvider ka restore peeche chal raha ho sakta hai:
+    // thoda ruk kar dobara dekho, turant expired mat bolo.
+    if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 700));
+  }
+  return false;
+};
+
 /** Edit own profile details (username/phone/faculty/DOB from Settings). */
 export const useUpdateProfileDetails = () => {
   const queryClient = useQueryClient();
@@ -313,8 +358,7 @@ export const useUpdateProfileDetails = () => {
       // to sahi user bhi save par atak jata tha (29 Dec 2026).
       // Asal suraksha database RLS/trigger ki hai, dusre account
       // ki row yahan se bhi update nahi hogi.
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (!isAuthenticatedProfileOwner(data.id, sessionData.session?.user?.id)) {
+      if (!(await ensureProfileSession(data.id))) {
         throw new Error('Your session has expired. Please log in again.');
       }
       // phone_number database mein text hai: number bhejne par
@@ -327,10 +371,19 @@ export const useUpdateProfileDetails = () => {
       if (data.username !== undefined) fields.push(['username', { username: data.username }]);
       if (data.course !== undefined) fields.push(['faculty', { course: data.course }]);
       if (!fields.length) throw new Error('Nothing to save');
-      const savePatch = async (patch: Record<string, unknown>) => {
+      const savePatch = async (patch: Record<string, unknown>, retried = false): Promise<any> => {
         const { data: row, error } = await supabase
           .from("profiles").update(patch).eq("id", data.id).select(OWN_PROFILE_COLUMNS).maybeSingle();
-        if (error || !row) throw error ?? new Error('Profile row not found');
+        if (error || !row) {
+          // Purana token server par ruke to ek baar backup se
+          // session taaza karke wahi save dobara try karo.
+          const raw = `${(error as { code?: string } | null)?.code ?? ''} ${error?.message ?? ''}`;
+          if (!retried && /401|jwt|session|expired|unauthorized/i.test(raw)
+            && await ensureProfileSession(data.id)) {
+            return savePatch(patch, true);
+          }
+          throw error ?? new Error('Profile row not found');
+        }
         return row;
       };
       let updated: Awaited<ReturnType<typeof savePatch>> | null = null;
