@@ -110,9 +110,9 @@ describe('app update check', () => {
     expect(decideAppUpdate(19, cached).kind).toBe('force');
   });
 
-  it('Firebase wala 24 dikhega, bina Firebase 23 soft banner', () => {
+  it('version OTA/Firebase se nahi badhta, sirf native Play build', () => {
     expect(effectiveAppVersion({ code: 23, name: '2.0.3' }, true))
-      .toEqual({ code: 24, name: '2.0.4' });
+      .toEqual({ code: 23, name: '2.0.3' });
     expect(effectiveAppVersion({ code: 23, name: '2.0.3' }, false))
       .toEqual({ code: 23, name: '2.0.3' });
     expect(effectiveAppVersion({ code: 24, name: '2.0.4' }, false))

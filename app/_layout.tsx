@@ -6,7 +6,6 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { View, AppState, BackHandler, Text, TextInput, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import AppLoadingScreen from '@/components/AppLoadingScreen';
 import AppBackground from '@/components/AppBackground';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -446,7 +445,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         <Stack.Screen name="expert/(wellbeing)/doodle" options={{ animation: 'none', gestureEnabled: false }} />
       </Stack>
       {decision.action !== 'allow' && (
-        <AppLoadingScreen overlay />
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#F1E7FA' }} />
       )}
       {!userId && sessionLoading && sessionCheckFailed && gateErrorOverlay(
         'Session check failed',
@@ -466,7 +465,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
         true, 94,
       )}
       {userId && mfaStatus === 'checking' && decision.action === 'allow' && (
-        <AppLoadingScreen overlay zIndex={90} elevation={28} />
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 90, elevation: 28, backgroundColor: '#F1E7FA' }} />
       )}
       {userId && mfaStatus === 'challenge' && decision.action === 'allow' && (
         <LinearGradient
@@ -561,7 +560,7 @@ function GuardedStack({ reducedMotion }: { reducedMotion: boolean }) {
 
 export default function RootLayout() {
   const reducedMotion = useReducedMotion();
-  const [isSecurityCheckPassed, setIsSecurityCheckPassed] = useState(false);
+  const [, setIsSecurityCheckPassed] = useState(false);
 
   // Only Tinos is used anywhere in the app (every fontFamily in the
   // codebase is 'Tinos'); gating splash on the other three fonts
@@ -582,12 +581,11 @@ export default function RootLayout() {
   // Font load latak jaye (purana phone, kharab asset) to splash
   // hamesha ke liye atka rehta tha aur app crash jaisa lagta tha.
   // Ek second baad system font se aage badho, font baad me lag jayega.
-  const [fontTimedOut, setFontTimedOut] = useState(false);
+  const [, setFontTimedOut] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setFontTimedOut(true), 300);
     return () => clearTimeout(timer);
   }, []);
-  const isReady = fontLoaded || fontError || fontTimedOut;
 
   // Play Integrity: project number set ho tabhi token banta hai,
   // warna chup-chaap null. App kabhi is par rukta nahi.
@@ -671,13 +669,6 @@ export default function RootLayout() {
     });
   }, []);
 
-  if (!isReady || !isSecurityCheckPassed) {
-    return (
-      <SafeAreaProvider>
-        <AppLoadingScreen />
-      </SafeAreaProvider>
-    );
-  }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
