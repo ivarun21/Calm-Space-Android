@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet,
+  Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
@@ -22,6 +23,8 @@ import {
   ExportScope, bookingExportFileName, buildBookingExcel,
   exportNameOptions, filterBookingsForExport,
 } from '@/lib/bookingExport';
+import { DateField } from '@/components/DateField';
+import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 
 interface Props {
   onOpenSos: () => void;
@@ -88,6 +91,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
   const [exporting, setExporting] = useState(false);
   // Chhoti screen: Who/Date/Status alag popup mein (Varun, 29 Dec 2026).
   const [exportPicker, setExportPicker] = useState<'scope' | 'date' | 'status' | null>(null);
+  const exportKeyboardInset = useKeyboardComposerInset();
   const [bookingsExpanded, setBookingsExpanded] = useState(false);
   const [refreshing, setRefreshing] = useState(true);
   // SOS may only say "all clear" after a fresh successful check
@@ -401,14 +405,17 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
     : exportRangeOptions.find(([value]) => value === exportRange)?.[1] ?? 'All time';
   const exportStatusLabel = filterOptions.find(
     (option) => option.value === exportStatus)?.label ?? 'All';
-  const closeExport = () => { setExportPicker(null); setShowExport(false); };
+  const closeExport = () => { Keyboard.dismiss(); setExportPicker(null); setShowExport(false); };
+  // List count ke hisaab se badhe: 2 naam par chhoti, 5 ke baad
+  // wahi box ke andar scroll — shuru mein bada gap nahi.
+  const exportNameListHeight = Math.min(Math.max(exportNames.length, 1), 5) * 52 - 8;
   const exportSelector = (
     label: string, value: string,
     icon: 'people-outline' | 'calendar-outline' | 'checkmark-circle-outline',
     picker: 'scope' | 'date' | 'status',
   ) => (
     <TouchableOpacity activeOpacity={0.85} style={styles.exportSelector}
-      onPress={() => setExportPicker(picker)}
+      onPress={() => { Keyboard.dismiss(); setExportPicker(picker); }}
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${value}. Tap to change`}>
       <Ionicons name={icon} size={19} color="#5B4BC4" />
@@ -487,7 +494,8 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
         transparent={true}
         onRequestClose={() => (exportPicker ? setExportPicker(null) : closeExport())}
       >
-        <View style={styles.filterMenuOverlay}>
+        <KeyboardAvoidingView style={[styles.filterMenuOverlay, { paddingBottom: 16 + exportKeyboardInset }]}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <TouchableOpacity style={styles.filterMenuBackdrop} activeOpacity={1}
             onPress={closeExport}
             accessibilityRole="button" accessibilityLabel="Close export" />
@@ -513,7 +521,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
                   maxLength={INPUT_LIMITS.search}
                   accessibilityLabel="Search expert or peer name for export"
                 />
-                <ScrollView style={styles.exportNameScroll}
+                <ScrollView style={[styles.exportNameScroll, { height: exportNameListHeight }]}
                   contentContainerStyle={styles.exportNameList}
                   nestedScrollEnabled keyboardShouldPersistTaps="handled"
                   showsVerticalScrollIndicator={false}>
@@ -538,9 +546,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
                   )}
                 </ScrollView>
               </>
-            ) : (
-              <View style={styles.exportSpacer} />
-            )}
+            ) : null}
             {exportSelector('Date', exportRangeLabel, 'calendar-outline', 'date')}
             {exportSelector('Status', exportStatusLabel,
               'checkmark-circle-outline', 'status')}
@@ -594,14 +600,16 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
                 {exportPicker === 'date' && exportRange === 'custom' && (
                   <>
                     <View style={styles.dateRow}>
-                      <TextInput value={exportFrom} onChangeText={setExportFrom}
-                        placeholder="From YYYY-MM-DD" placeholderTextColor="#6E6A85"
-                        style={[styles.search, styles.dateInput]} maxLength={10}
-                        accessibilityLabel="Export from date" />
-                      <TextInput value={exportTo} onChangeText={setExportTo}
-                        placeholder="To YYYY-MM-DD" placeholderTextColor="#6E6A85"
-                        style={[styles.search, styles.dateInput]} maxLength={10}
-                        accessibilityLabel="Export to date" />
+                      <View style={styles.dateFieldWrap}>
+                        <DateField label="From date" value={exportFrom}
+                          onChange={setExportFrom} format="YYYY-MM-DD"
+                          placeholder="From date" style={styles.dateFieldBox} />
+                      </View>
+                      <View style={styles.dateFieldWrap}>
+                        <DateField label="To date" value={exportTo}
+                          onChange={setExportTo} format="YYYY-MM-DD"
+                          placeholder="To date" style={styles.dateFieldBox} />
+                      </View>
                     </View>
                     <TouchableOpacity activeOpacity={0.85} style={styles.downloadBtn}
                       onPress={() => setExportPicker(null)}
@@ -613,7 +621,7 @@ export function AdminOverview({ onOpenSos, onOpenCommunityPosts, communityBadge,
               </View>
             </View>
           )}
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Filter menu: All/Pending/Approved/Rejected/Cancelled/Complete yahi hain */}
@@ -874,7 +882,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#5B4BC4', flexShrink: 0,
   },
   exportButtonText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
-  exportCard: { height: '82%', maxHeight: 640, padding: 16 },
+  exportCard: { maxHeight: '88%', padding: 16 },
   exportTitleRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
@@ -893,9 +901,8 @@ const styles = StyleSheet.create({
   exportSelectorLabel: { fontSize: 11, fontWeight: '700', color: '#5B4BC4' },
   exportSelectorValue: { fontSize: 15, fontWeight: '700', color: '#171233' },
   exportSearch: { minHeight: 48, marginBottom: 0, paddingHorizontal: 16 },
-  exportNameScroll: { flex: 1, minHeight: 72 },
+  exportNameScroll: { flexShrink: 1 },
   exportNameList: { gap: 8, paddingVertical: 2 },
-  exportSpacer: { flex: 1, minHeight: 12 },
   exportNameRow: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     minHeight: 44, paddingHorizontal: 14, borderRadius: 16,
@@ -912,7 +919,8 @@ const styles = StyleSheet.create({
   exportPickerScroll: { maxHeight: 360 },
   exportPickerList: { gap: 8, paddingVertical: 2 },
   dateRow: { flexDirection: 'row', gap: 8 },
-  dateInput: { flex: 1, marginBottom: 0, paddingHorizontal: 14, fontSize: 14 },
+  dateFieldWrap: { flex: 1, minWidth: 0 },
+  dateFieldBox: { minHeight: 48, marginBottom: 0, borderRadius: 16, paddingHorizontal: 12 },
   downloadBtn: {
     minHeight: 52, flexDirection: 'row', gap: 8, justifyContent: 'center',
     alignItems: 'center', borderRadius: 26, backgroundColor: '#5B4BC4',

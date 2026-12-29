@@ -65,6 +65,11 @@ describe('booking export compact UI', () => {
     expect(source).not.toContain('.slice(0, 6)');
     expect(source).toContain('Fixed footer: list kitni bhi lambi ho');
     expect(source).toMatch(/downloadBtn: \{[^}]*flexShrink: 0/);
-    expect(source).toMatch(/exportCard: \{ height: '82%'/);
+    expect(source).toMatch(/exportCard: \{ maxHeight: '88%'/);
+    expect(source).not.toContain('exportSpacer');
+    expect(source).toContain('Math.min(Math.max(exportNames.length, 1), 5) * 52 - 8');
+    expect(source).toContain('<DateField label="From date"');
+    expect(source).toContain('useKeyboardComposerInset');
+    expect(source).toContain('paddingBottom: 16 + exportKeyboardInset');
   });
 });
