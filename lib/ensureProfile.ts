@@ -6,6 +6,7 @@
 // the signed-in user's own row (RLS also enforces id = auth.uid()).
 
 import { supabase } from '@/lib/supabase';
+import { ensureSession } from '@/lib/ensureSession';
 import { AUTH_TIMEOUTS, withNetworkTimeout } from '@/lib/networkTimeout';
 import { normalizeRole, type Role } from '@/lib/rbac';
 import { facultyProfilePictureIndex, randomProfilePictureIndex } from '@/lib/profilePhotoStorage';
@@ -105,8 +106,10 @@ export async function ensureOwnProfile(user: {
   // mat lagao: anon call log me "permission denied" deti hai aur
   // purani id se upsert foreign key todta hai.
   try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (sessionData.session?.user?.id !== user.id) return null;
+    // Purana session pehle taaza karo, warna sahi login par bhi
+    // profile lookup fail hokar retry screen atki rehti thi.
+    const session = await ensureSession(user.id);
+    if (!session) return null;
   } catch {
     return null;
   }

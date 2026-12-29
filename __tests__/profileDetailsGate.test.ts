@@ -152,3 +152,26 @@ describe('profile save session restore (29 Dec 2026)', () => {
     expect(api).toContain('wahi save dobara try karo');
   });
 });
+
+describe('session expired + Need Help (29 Dec 2026)', () => {
+  it('ek hi shared restore, maujooda session pehle, token dobara nahi', () => {
+    const ensure = read('lib/ensureSession.ts');
+    expect(ensure).toContain('ek samay par ek hi try');
+    expect(ensure).toContain('Maujooda session hi sabse naya hai');
+    expect(ensure).toContain('backup.refresh_token !== current?.refresh_token');
+    expect(ensure).toContain('wahi refresh token dobara use karna');
+    expect(read('api/Profile.ts')).toContain('ensureSession(userId)');
+    expect(read('src/providers/AuthProvider.tsx')).toContain('ensureSession(');
+    expect(read('lib/ensureProfile.ts')).toContain('ensureSession(user.id)');
+  });
+
+  it('Update Profile ke neeche Need Help, help panel Admin ko jata hai', () => {
+    const gate = read('components/ProfileDetailsGate.tsx');
+    expect(gate).toContain('Need Help?');
+    expect(gate).toContain("router.push('/help' as never)");
+    expect(gate.indexOf('Save and Continue')).toBeLessThan(gate.indexOf('Need Help?'));
+    const help = read('src/features/public/screens/HelpScreen.tsx');
+    expect(help).toContain('ensureSession()');
+    expect(help).toContain("requestEventPush('help_request', helpId)");
+  });
+});

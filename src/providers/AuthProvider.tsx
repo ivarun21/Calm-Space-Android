@@ -16,6 +16,7 @@ import {
 import { runAppMaintenance } from "@/lib/appMaintenance";
 import { isAdminAccountEmail } from "@/lib/adminAccount";
 import { withNetworkTimeout } from "@/lib/networkTimeout";
+import { ensureSession } from "@/lib/ensureSession";
 
 type AuthData = {
     session: Session | null;
@@ -62,14 +63,14 @@ export default function AuthProvider({ children }: PropsWithChildren) {
             try {
                 for (let attempt = 0; attempt < 6; attempt++) {
                     if (isIntentionalSignOut() || isLogoutInFlight()) return;
-                    const backup = lastSessionRef.current ?? await readSessionBackup();
-                    if (!backup) return;
-                    const { data, error } = await supabase.auth.setSession({
-                        access_token: backup.access_token,
-                        refresh_token: backup.refresh_token,
-                    }).catch(() => ({ data: { session: null }, error: new Error('restore') }));
-                    if (!error && data.session) {
-                        applySession(data.session);
+                    // Ek hi shared restore raasta: profile save
+                    // ke saath ek hi refresh token do jagah use
+                    // hone se sahi session bhi expired lagta tha.
+                    const restored = await ensureSession(
+                        lastSessionRef.current?.user.id,
+                    );
+                    if (restored) {
+                        applySession(restored);
                         return;
                     }
                     await new Promise((resolve) =>

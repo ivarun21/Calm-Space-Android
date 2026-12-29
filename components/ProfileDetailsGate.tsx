@@ -17,6 +17,7 @@ import {
 } from '@/api/Profile';
 import { useKeyboardSafeScroll } from '@/lib/useComposerPadding';
 import { topSafePadding } from '@/lib/topSafePadding';
+import { useRouter } from 'expo-router';
 
 type Mode = 'checking' | 'clear' | 'update';
 
@@ -54,6 +55,7 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { mutateAsync: updateDetailsMutate } = useUpdateProfileDetails();
+  const router = useRouter();
   const { keyboardInset, scrollRef, onScroll, scrollFocusedIntoView } = useKeyboardSafeScroll();
   // v4: purani details normalize karke ek baar save hoti hain,
   // isliye purana cached clear nahi chalega — har purana user
@@ -357,6 +359,17 @@ export default function ProfileDetailsGate({ userId, active = true, onClearChang
               
               <Text style={[styles.buttonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>{busy ? 'Saving...' : 'Save and Continue'}</Text>
             </TouchableOpacity>
+            {/* Atak jaye to yahin se Help panel khulega aur message
+                seedha support team (Admin) ko jayega (Varun, 29 Dec
+                2026). Wapas aane par ye page waisa hi milega. */}
+            <TouchableOpacity
+              style={styles.helpButton}
+              onPress={() => router.push('/help' as never)}
+              accessibilityRole="button"
+              accessibilityLabel="Need Help?"
+            >
+              <Text style={[styles.helpButtonText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} maxFontSizeMultiplier={1.15}>Need Help?</Text>
+            </TouchableOpacity>
           </ScrollView>
         </KeyboardAvoidingView>
       </LinearGradient>
@@ -396,5 +409,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row', gap: 8, marginTop: 6, minHeight: 58,
   },
   buttonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
+  helpButton: {
+    width: '100%', alignItems: 'center', justifyContent: 'center',
+    minHeight: 52, marginTop: 10, borderRadius: 32,
+    backgroundColor: '#EFE9FB', borderWidth: 1, borderColor: '#D9CEF2',
+  },
+  helpButtonText: { color: '#5B4BC4', fontSize: 16, fontWeight: '700' },
   error: { color: '#B3261E', fontSize: 14, lineHeight: 20, marginBottom: 14, textAlign: 'center' },
 });

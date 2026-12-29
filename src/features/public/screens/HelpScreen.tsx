@@ -14,6 +14,7 @@ import { useKeyboardComposerInset } from '@/lib/useComposerPadding';
 import MedicalDisclaimer from '@/components/MedicalDisclaimer';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { requestEventPush } from '@/lib/notificationService';
+import { ensureSession } from '@/lib/ensureSession';
 
 // Keep the existing back-button offset, but grow it past taller status bars/notches.
 const BACK_TOP = topSafePadding(50, 20);
@@ -32,7 +33,11 @@ export default function Help() {
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const { data: auth } = await supabase.auth.getUser();
+      // Session purana ho to pehle taaza karo, warna signed-in
+      // user bhi bina naam ke help bhejta tha aur Admin ko
+      // push nahi jata tha.
+      const session = await ensureSession();
+      const auth = { user: session?.user ?? null };
       if (!alive || !auth.user) return;
       const { data: profile } = await supabase
         .from('profiles').select('name, email, registration_number')
@@ -76,7 +81,8 @@ export default function Help() {
       // requests but must never read the help table back.
       // Signed-in sender identity goes with the request so admins
       // know who asked; pre-login help stays anonymous.
-      const { data: auth } = await supabase.auth.getUser();
+      const session = await ensureSession();
+      const auth = { user: session?.user ?? null };
       let sender: {
         id: string | null; name: string; type: string | null;
         email: string; registrationNumber: string | null;

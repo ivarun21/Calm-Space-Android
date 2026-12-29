@@ -1,8 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import {
-  beginIntentionalSignOut, isIntentionalSignOut, readSessionBackup,
-  saveSessionBackup,
-} from "@/lib/sessionBackup";
+import { beginIntentionalSignOut } from "@/lib/sessionBackup";
 import { AUTH_TIMEOUTS, isNetworkTimeoutError, withNetworkTimeout } from "@/lib/networkTimeout";
 import { Profile } from "@/types/Profile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,6 +11,7 @@ import { PUBLIC_PROFILE_COLUMNS } from "@/lib/publicProfiles";
 import { duplicateMessage } from "@/lib/accountSettings";
 import { deletionFailureMessage, isAccountGoneAfterDelete, isDeletionServiceMissing } from "@/lib/accountDeletion";
 import { normalizeLegacyProfile } from "@/lib/legacyProfileNormalize";
+import { ensureSession } from "@/lib/ensureSession";
 
 // Hardening ke baad profiles ke gupt column (PIN hash, band key)
 // API se nahi milenge: select("*") chalega hi nahi. Hamesha ye
@@ -96,6 +94,7 @@ export const useUpdateProfilePicture = () => {
 
   return useMutation({
     mutationFn: async (data: { id: string; profilePictureIndex: number }) => {
+      await ensureSession(data.id);
       const { data: identity, error: identityError } = await supabase.auth.getUser();
       if (identityError || !isAuthenticatedProfileOwner(data.id, identity?.user?.id)) {
         throw new Error('Cannot update another account');
@@ -308,39 +307,8 @@ export const checkRegistrationNumberExists = async (regNo: string): Promise<bool
 // tha. Ab save se pehle backup se session wapas lagakar refresh
 // pakka karo; sirf woh bhi fail ho tab expired bolo. Koi
 // user/data delete nahi hota, sirf apna session taaza hota hai.
-const ensureProfileSession = async (userId: string): Promise<boolean> => {
-  const usable = (session: { user?: { id?: string }; expires_at?: number } | null) =>
-    !!session && isAuthenticatedProfileOwner(userId, session.user?.id)
-    && (!session.expires_at || session.expires_at * 1000 > Date.now() + 30_000);
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
-    if (usable(data.session)) return true;
-    if (!isIntentionalSignOut()) {
-      const backup = await readSessionBackup().catch(() => null);
-      if (backup && isAuthenticatedProfileOwner(userId, backup.user.id)) {
-        const restored = await supabase.auth.setSession({
-          access_token: backup.access_token,
-          refresh_token: backup.refresh_token,
-        }).catch(() => null);
-        if (usable(restored?.data.session ?? null)) return true;
-        const refreshed = await supabase.auth.refreshSession({
-          refresh_token: backup.refresh_token,
-        }).catch(() => null);
-        if (usable(refreshed?.data.session ?? null)) {
-          void saveSessionBackup(refreshed!.data.session!).catch(() => undefined);
-          return true;
-        }
-      } else if (data.session && isAuthenticatedProfileOwner(userId, data.session.user.id)) {
-        const refreshed = await supabase.auth.refreshSession().catch(() => null);
-        if (usable(refreshed?.data.session ?? null)) return true;
-      }
-    }
-    // AuthProvider ka restore peeche chal raha ho sakta hai:
-    // thoda ruk kar dobara dekho, turant expired mat bolo.
-    if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 700));
-  }
-  return false;
-};
+const ensureProfileSession = async (userId: string): Promise<boolean> =>
+  !!(await ensureSession(userId));
 
 /** Edit own profile details (username/phone/faculty/DOB from Settings). */
 export const useUpdateProfileDetails = () => {
@@ -457,6 +425,7 @@ export const useUpdateBio = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (data: { id: string; bio: string }) => {
+      await ensureSession(data.id);
       const { data: identity, error: identityError } = await supabase.auth.getUser();
       if (identityError || !isAuthenticatedProfileOwner(data.id, identity?.user?.id)) {
         throw new Error('Cannot update another account');
